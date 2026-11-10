@@ -4,8 +4,7 @@ import { getAuth, Auth } from "firebase/auth";
 
 const firebaseConfig = {
   apiKey:
-    process.env.NEXT_PUBLIC_FIREBASE_API_KEY ||
-    "AIzaSyDWAxv7AtBO_k7IiBpUVjleR25AJroSZ2M",
+    process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
   authDomain:
     process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN ||
     "guess-up-646e0.firebaseapp.com",

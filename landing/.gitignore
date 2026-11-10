@@ -31,3 +31,18 @@ pnpm-debug.log*
 Thumbs.db
 .idea/
 .vscode/
+
+# Firebase & Firestore
+firestore.json
+firebase.json
+.firebase/
+firebase-debug.log*
+firestore-debug.log*
+ui-debug.log*
+*service-account*.json
+*serviceAccount*.json
+*-adminsdk-*.json
+serviceAccountKey.json
+.runtimeconfig.json
+firebase-export*
+
