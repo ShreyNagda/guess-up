@@ -219,7 +219,7 @@ export function SpecialThanksSection({ onJoinClick }: SpecialThanksSectionProps)
                 <span className="px-2 py-0.5 rounded-md bg-brand-card border border-brand-border/60 text-brand-text">
                   {tester.badge}
                 </span>
-                <span className="text-[10px] text-brand-muted truncate max-w-[100px]" title={tester.favoriteDeck}>
+                <span className="text-[10px] text-brand-muted truncate max-w-25" title={tester.favoriteDeck}>
                   {tester.favoriteDeck}
                 </span>
               </div>

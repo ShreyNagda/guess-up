@@ -23,36 +23,43 @@ class AnimatedSplashScreen extends StatefulWidget {
 
 class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
     with SingleTickerProviderStateMixin {
-  late AnimationController _bounceController;
-  late Animation<double> _logoScaleAnimation;
-  late Animation<double> _logoTranslateAnimation;
+  late AnimationController _animController;
+  late Animation<double> _scaleAnimation;
+  late Animation<double> _fadeAnimation;
+  late Animation<double> _slideAnimation;
 
   double _loadingProgress = 0.0;
-  String _statusText = "INITIALIZING GAME ENGINE...";
+  String _statusText = "INITIALIZING...";
   bool _isInitializationComplete = false;
-  bool _showHindiTitle = false;
 
   @override
   void initState() {
     super.initState();
     _setTransparentStatusBar();
 
-    _bounceController = AnimationController(
+    // Smooth, cinematic 900ms controller with physics-inspired easing
+    _animController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1400),
+      duration: const Duration(milliseconds: 900),
     );
 
-    _logoScaleAnimation = Tween<double>(begin: 0.2, end: 1.0).animate(
-      CurvedAnimation(parent: _bounceController, curve: Curves.elasticOut),
+    final smoothCurve = CurvedAnimation(
+      parent: _animController,
+      curve: Curves.easeOutCubic,
     );
 
-    _logoTranslateAnimation = Tween<double>(begin: -150.0, end: 0.0).animate(
-      CurvedAnimation(parent: _bounceController, curve: Curves.elasticOut),
-    );
+    // Buttery smooth scale: gentle entrance from 0.88 to 1.0
+    _scaleAnimation = Tween<double>(begin: 0.88, end: 1.0).animate(smoothCurve);
+
+    // Silky fade in from 0.0 to 1.0
+    _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(smoothCurve);
+
+    // Elegant vertical rise by 24px
+    _slideAnimation = Tween<double>(begin: 24.0, end: 0.0).animate(smoothCurve);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       FlutterNativeSplash.remove();
-      _bounceController.forward();
+      _animController.forward();
       _startLoadingSequence();
     });
   }
@@ -70,16 +77,7 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
   }
 
   Future<void> _startLoadingSequence() async {
-    // Step 1: Initialize Firebase & Storage (0% -> 40%)
-    _updateProgress(0.15, "INITIALIZING GAME ENGINE...");
-    await Future.delayed(const Duration(milliseconds: 750));
-
-    // Transition title from English (BUJHO) to Hindi (बुझो)
-    if (mounted) {
-      setState(() {
-        _showHindiTitle = true;
-      });
-    }
+    _updateProgress(0.2, "INITIALIZING...");
 
     try {
       await Firebase.initializeApp();
@@ -91,26 +89,24 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
       final storageService = GameStorageService();
       await storageService.init();
 
+      _updateProgress(0.5, "LOADING AUDIO & STORAGE...");
+
       final audioEngine = GameAudioEngine();
       await audioEngine.init();
 
-      _updateProgress(0.55, "LOADING DECK CATALOG...");
-      await Future.delayed(const Duration(milliseconds: 400));
+      _updateProgress(0.75, "SYNCING CATEGORIES...");
 
       final categoryService = CategoryService();
       await categoryService.getAllCategories();
 
-      _updateProgress(0.88, "BUILDING ARCADE CANVAS...");
-      await Future.delayed(const Duration(milliseconds: 400));
-
-      _updateProgress(1.0, "READY TO PLAY!");
-      await Future.delayed(const Duration(milliseconds: 400));
+      _updateProgress(1.0, "READY!");
+      await Future.delayed(const Duration(milliseconds: 250));
 
       _navigateToHome(storageService);
     } catch (e) {
       debugPrint("Initialization warning: $e");
       _updateProgress(1.0, "READY!");
-      await Future.delayed(const Duration(milliseconds: 300));
+      await Future.delayed(const Duration(milliseconds: 200));
       _navigateToHome(GameStorageService());
     }
   }
@@ -143,7 +139,7 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
 
   @override
   void dispose() {
-    _bounceController.dispose();
+    _animController.dispose();
     super.dispose();
   }
 
@@ -155,253 +151,215 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
       backgroundColor:
           isDark ? const Color(0xFF0E0C1C) : const Color(0xFF130E26),
       body: AmbientBackground(
-        ambientColor: Colors.amberAccent,
+        ambientColor: const Color(0xFFFFB700),
         child: SafeArea(
           child: Column(
             children: [
-              const Spacer(flex: 2),
+              const Spacer(flex: 3),
 
-              // 1. 3D Elastic Logo Drop Emblem
-              AnimatedBuilder(
-                animation: _bounceController,
-                builder: (context, child) {
-                  return Transform.translate(
-                    offset: Offset(0, _logoTranslateAnimation.value),
-                    child: Transform.scale(
-                      scale: _logoScaleAnimation.value,
-                      child: child,
-                    ),
-                  );
-                },
-                child: Column(
-                  children: [
-                    // Official Bujho App Emblem
-                    Container(
-                      margin: const EdgeInsets.only(bottom: 16),
-                      decoration: const BoxDecoration(
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.amberAccent,
-                            blurRadius: 24,
-                            spreadRadius: 2,
-                          ),
-                        ],
+              // Smooth, Cinematic Logo & Title Emblem
+              FadeTransition(
+                opacity: _fadeAnimation,
+                child: AnimatedBuilder(
+                  animation: _animController,
+                  builder: (context, child) {
+                    return Transform.translate(
+                      offset: Offset(0, _slideAnimation.value),
+                      child: Transform.scale(
+                        scale: _scaleAnimation.value,
+                        child: child,
                       ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(22),
-                        child: Image.asset(
-                          'assets/images/bujho-splash-icon.png',
-                          width: 80,
-                          height: 80,
-                          fit: BoxFit.contain,
+                    );
+                  },
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // Polished App Emblem with Layered Amber-Orange Glow
+                      Container(
+                        width: 96,
+                        height: 96,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(26),
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFFFFEA00), Color(0xFFFF6B00)],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFFFF9100).withAlpha(115),
+                              blurRadius: 32,
+                              spreadRadius: 2,
+                              offset: const Offset(0, 6),
+                            ),
+                            BoxShadow(
+                              color: Colors.black.withAlpha(120),
+                              blurRadius: 16,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        padding: const EdgeInsets.all(3),
+                        child: Container(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(23),
+                            color: const Color(0xFF130E26),
+                          ),
+                          padding: const EdgeInsets.all(12),
+                          child: Image.asset(
+                            'assets/images/bujho-splash-icon.png',
+                            fit: BoxFit.contain,
+                          ),
                         ),
                       ),
-                    ),
+                      const SizedBox(height: 24),
 
-                    // Main Title Card
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 32,
-                        vertical: 16,
-                      ),
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFFFFEA00), Color(0xFFFF9100)],
+                      // Golden Arcade Title
+                      ShaderMask(
+                        shaderCallback: (bounds) => const LinearGradient(
+                          colors: [
+                            Color(0xFFFFFFFF),
+                            Color(0xFFFFEA00),
+                            Color(0xFFFF8A00),
+                          ],
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
+                        ).createShader(bounds),
+                        child: const Text(
+                          "BUJHO",
+                          style: TextStyle(
+                            fontFamily: AppTheme.fontFamily,
+                            fontSize: 46,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 4.0,
+                            color: Colors.white,
+                            height: 1.0,
+                          ),
                         ),
-                        borderRadius: BorderRadius.circular(28),
-                        border: Border.all(color: Colors.white, width: 3.5),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Color(0xFF8E4800),
-                            offset: Offset(0, 7),
-                          ),
-                          BoxShadow(
-                            color: Colors.amberAccent,
-                            blurRadius: 30,
-                            spreadRadius: 2,
-                          ),
-                        ],
                       ),
-                      child: Column(
+                      const SizedBox(height: 10),
+
+                      // Refined Dual-script Subtitle
+                      Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          AnimatedSwitcher(
-                            duration: const Duration(milliseconds: 550),
-                            switchInCurve: Curves.elasticOut,
-                            switchOutCurve: Curves.easeIn,
-                            transitionBuilder: (child, animation) {
-                              return ScaleTransition(
-                                scale: animation,
-                                child: FadeTransition(
-                                  opacity: animation,
-                                  child: child,
-                                ),
-                              );
-                            },
-                            child: Text(
-                              _showHindiTitle ? "बुझो" : "BUJHO",
-                              key: ValueKey<bool>(_showHindiTitle),
-                              style: TextStyle(
-                                fontFamily:
-                                    _showHindiTitle
-                                        ? null
-                                        : AppTheme.fontFamily,
-                                fontSize: 36,
-                                fontWeight: FontWeight.w900,
-                                letterSpacing: _showHindiTitle ? 2.0 : 4.0,
-                                color: Colors.black,
-                                shadows: const [
-                                  Shadow(
-                                    color: Colors.white70,
-                                    offset: Offset(0, 1.5),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 2),
                           const Text(
-                            "PARTY CHARADES",
+                            "बुझो",
                             style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 3.0,
-                              color: Colors.black87,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFFFFD600),
+                              letterSpacing: 1.5,
                             ),
                           ),
-                          const SizedBox(height: 6),
                           Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 3,
+                            margin: const EdgeInsets.symmetric(horizontal: 8),
+                            width: 3.5,
+                            height: 3.5,
+                            decoration: const BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Colors.white38,
                             ),
-                            decoration: BoxDecoration(
-                              color: Colors.black.withAlpha(30),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Text(
-                              "v${AppInfo.displayVersion}",
-                              style: const TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 1.5,
-                                color: Colors.black87,
-                              ),
+                          ),
+                          const Text(
+                            "DESI PARTY CHARADES",
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 2.8,
+                              color: Colors.white70,
                             ),
                           ),
                         ],
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
 
-              const Spacer(flex: 2),
+              const Spacer(flex: 3),
 
-              // 2. Supercell 3D Progress Bar
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 40),
-                child: Column(
-                  children: [
-                    // Progress Track Container
-                    Container(
-                      height: 24,
-                      padding: const EdgeInsets.all(3),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF0A0814),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: Colors.white24, width: 1.5),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Colors.black87,
-                            blurRadius: 8,
-                            offset: Offset(0, 3),
-                          ),
-                        ],
-                      ),
-                      child: TweenAnimationBuilder<double>(
-                        tween: Tween<double>(begin: 0, end: _loadingProgress),
-                        duration: const Duration(milliseconds: 300),
-                        curve: Curves.easeOutCubic,
-                        builder: (context, value, child) {
-                          return Stack(
-                            children: [
-                              FractionallySizedBox(
-                                widthFactor: value.clamp(0.0, 1.0),
-                                child: Container(
-                                  decoration: BoxDecoration(
-                                    gradient: const LinearGradient(
-                                      colors: [
-                                        Color(0xFFFFD600),
-                                        Color(0xFFFF9100),
+              // Minimalist, Sleek Capsule Progress Bar
+              FadeTransition(
+                opacity: _fadeAnimation,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 52),
+                  child: Column(
+                    children: [
+                      // 6px Glowing Progress Track
+                      Container(
+                        height: 6,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withAlpha(20),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: TweenAnimationBuilder<double>(
+                          tween: Tween<double>(begin: 0, end: _loadingProgress),
+                          duration: const Duration(milliseconds: 300),
+                          curve: Curves.easeOutCubic,
+                          builder: (context, value, child) {
+                            return LayoutBuilder(
+                              builder: (context, constraints) {
+                                return Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: Container(
+                                    width: constraints.maxWidth *
+                                        value.clamp(0.0, 1.0),
+                                    decoration: BoxDecoration(
+                                      gradient: const LinearGradient(
+                                        colors: [
+                                          Color(0xFFFFEA00),
+                                          Color(0xFFFF6B00),
+                                        ],
+                                      ),
+                                      borderRadius: BorderRadius.circular(10),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: const Color(
+                                            0xFFFF9100,
+                                          ).withAlpha(150),
+                                          blurRadius: 8,
+                                          spreadRadius: 1,
+                                        ),
                                       ],
                                     ),
-                                    borderRadius: BorderRadius.circular(12),
-                                    boxShadow: const [
-                                      BoxShadow(
-                                        color: Colors.amberAccent,
-                                        blurRadius: 10,
-                                      ),
-                                    ],
                                   ),
-                                ),
-                              ),
-                              Center(
-                                child: Text(
-                                  "${(value * 100).toInt()}%",
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w900,
-                                    color: Colors.white,
-                                    letterSpacing: 1,
-                                    shadows: [
-                                      Shadow(
-                                        color: Colors.black,
-                                        blurRadius: 4,
-                                        offset: Offset(0, 1),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ],
-                          );
-                        },
+                                );
+                              },
+                            );
+                          },
+                        ),
                       ),
-                    ),
+                      const SizedBox(height: 14),
 
-                    const SizedBox(height: 12),
-
-                    // Live Status Text
-                    Text(
-                      _statusText,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w900,
-                        color: Colors.white70,
-                        letterSpacing: 1.5,
+                      // Status Text
+                      Text(
+                        _statusText,
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white.withAlpha(140),
+                          letterSpacing: 1.8,
+                        ),
                       ),
-                    ),
+                      const SizedBox(height: 12),
 
-                    const SizedBox(height: 16),
-
-                    Text(
-                      "VERSION ${AppInfo.displayVersion}",
-                      style: const TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 2.0,
-                        color: Colors.white38,
+                      // Version Caption
+                      Text(
+                        "v${AppInfo.displayVersion}",
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 1.5,
+                          color: Colors.white.withAlpha(60),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
 
-              const SizedBox(height: 40),
+              const SizedBox(height: 32),
             ],
           ),
         ),

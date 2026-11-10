@@ -119,7 +119,7 @@ export async function getDecksFromFirestore(): Promise<Deck[]> {
       } catch (e) {}
     }
 
-    return snapshot.docs.map((docSnap) => {
+    const mapped = snapshot.docs.map((docSnap) => {
       const data = docSnap.data();
       const nameVal = data.name || data.title || "Untitled Deck";
       const descVal = data.description || data.desc || "";
@@ -163,6 +163,13 @@ export async function getDecksFromFirestore(): Promise<Deck[]> {
         sortOrder: Number(data.sortOrder || 0),
         updatedAt: data.updatedAt,
       };
+    });
+
+    return mapped.sort((a, b) => {
+      const orderA = typeof a.sortOrder === "number" ? a.sortOrder : 0;
+      const orderB = typeof b.sortOrder === "number" ? b.sortOrder : 0;
+      if (orderA !== orderB) return orderA - orderB;
+      return (a.name || "").localeCompare(b.name || "");
     });
   } catch (error: any) {
     console.warn("Firestore get decks warning:", error?.message || error);
@@ -286,6 +293,32 @@ export async function updateDeckInFirestore(
     const deckRef = doc(db, "decks", id);
     await setDoc(deckRef, payload);
   }
+}
+
+export async function updateDeckSortOrder(
+  id: string,
+  sortOrder: number,
+): Promise<void> {
+  const db = getDb();
+  const updateData = {
+    sortOrder,
+    updatedAt: serverTimestamp(),
+  };
+  try {
+    const categoryRef = doc(db, "categories", id);
+    await setDoc(categoryRef, updateData, { merge: true });
+  } catch (e) {
+    const deckRef = doc(db, "decks", id);
+    await setDoc(deckRef, updateData, { merge: true });
+  }
+}
+
+export async function updateDecksOrder(
+  orderedDecks: { id: string; sortOrder: number }[],
+): Promise<void> {
+  await Promise.all(
+    orderedDecks.map((item) => updateDeckSortOrder(item.id, item.sortOrder)),
+  );
 }
 
 export async function deleteDeckFromFirestore(id: string): Promise<void> {

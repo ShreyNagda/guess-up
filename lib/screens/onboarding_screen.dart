@@ -64,9 +64,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     if (!mounted) return;
 
     if (widget.isFirstAppLaunch) {
-      Navigator.of(context).pushReplacement(
-        CupertinoPageRoute(builder: (_) => const HomeScreen()),
-      );
+      Navigator.of(
+        context,
+      ).pushReplacement(CupertinoPageRoute(builder: (_) => const HomeScreen()));
       return;
     }
 
@@ -121,20 +121,20 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         themeColor: const Color(0xFFAB47BC),
       ),
       _OnboardingPageData(
-        badgeText: "TILT GESTURES",
-        title: "TILT DOWN TO SCORE, UP TO PASS",
+        badgeText: "TILT & TAP CONTROLS",
+        title: "CHOOSE TILT OR TAP TO PLAY",
         description:
-            "Tilt your phone DOWN towards the floor for Correct (+1 pt)! Tilt UP towards the ceiling to Pass on a word.",
+            "Play with Motion or Touch! Tilt phone DOWN for Correct (+1), UP to Pass. Prefer tapping? Switch to Tap Control in Settings (Tap Right for Correct, Tap Left to Pass). You can also adjust Tilt Sensitivity (Low, Normal, High) anytime in Settings!",
         themeColor: const Color(0xFF00E676),
-        customGraphic: _build3DTiltGestureDemo(isDark),
+        customGraphic: _buildControlsAndSensitivityDemo(isDark),
       ),
       _OnboardingPageData(
-        badgeText: "HOT STREAKS & SCORECARDS",
-        title: "HOT STREAKS & SOCIAL CARDS",
+        badgeText: "SHARE SCORECARD",
+        title: "SHARE SCORECARD & CELEBRATE",
         description:
-            "Rack up 3+ correct answers in a row for STREAK MULTIPLIERS (+2, +3 pts)! Share stylized scorecard graphics directly to Instagram & WhatsApp.",
-        iconEmoji: "🔥",
+            "Rack up 3+ correct answers for Hot Streaks! At the end of every round, generate and share stylized 9:16 story scorecards directly to Instagram Stories & WhatsApp with one tap.",
         themeColor: const Color(0xFFFFEA00),
+        customGraphic: _buildScorecardShareDemo(isDark),
       ),
     ];
   }
@@ -166,9 +166,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
                             color:
-                                isDark
-                                    ? const Color(0xFF261F47)
-                                    : Colors.white,
+                                isDark ? const Color(0xFF261F47) : Colors.white,
                             shape: BoxShape.circle,
                             border: Border.all(
                               color:
@@ -281,9 +279,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                               ? BouncyGameButton(
                                 onTap: () {
                                   _pageController.previousPage(
-                                    duration: const Duration(
-                                      milliseconds: 300,
-                                    ),
+                                    duration: const Duration(milliseconds: 300),
                                     curve: Curves.easeOutCubic,
                                   );
                                 },
@@ -539,72 +535,307 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  Widget _build3DTiltGestureDemo(bool isDark) {
+  Widget _buildControlsAndSensitivityDemo(bool isDark) {
     return Column(
       children: [
-        // Tilt Pass Section
-        _buildTiltBar(
-          label: "PASS",
-          subtitle: "Tilt Phone UP",
-          screenColor: const Color(0xFFFF3567),
-          isUp: true,
-          isDark: isDark,
+        // Tilt Controls Section
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF1E1E28) : Colors.white,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: const Color(0xFF00E676).withAlpha(120),
+              width: 1.5,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF00E676).withAlpha(25),
+                blurRadius: 10,
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: const [
+                  Icon(
+                    Icons.screen_rotation_rounded,
+                    color: Color(0xFF00E676),
+                    size: 18,
+                  ),
+                  SizedBox(width: 8),
+                  Text(
+                    "MOTION TILT (DEFAULT)",
+                    style: TextStyle(
+                      fontWeight: FontWeight.w900,
+                      fontSize: 11,
+                      letterSpacing: 1.2,
+                      color: Color(0xFF00E676),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: _buildMiniControlPill(
+                      label: "CORRECT (+1)",
+                      detail: "Tilt Down 👇",
+                      color: const Color(0xFF00E676),
+                      isDark: isDark,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _buildMiniControlPill(
+                      label: "PASS (SKIP)",
+                      detail: "Tilt Up 👆",
+                      color: const Color(0xFFFF3567),
+                      isDark: isDark,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
-        const SizedBox(height: 14),
 
-        // Tilt Correct Section
-        _buildTiltBar(
-          label: "CORRECT!",
-          subtitle: "Tilt Phone DOWN",
-          screenColor: const Color(0xFF00E676),
-          isUp: false,
-          isDark: isDark,
+        const SizedBox(height: 10),
+
+        // Tap Controls Section
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF1E1E28) : Colors.white,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: const Color(0xFF29B6F6).withAlpha(120),
+              width: 1.5,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF29B6F6).withAlpha(25),
+                blurRadius: 10,
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: const [
+                  Icon(
+                    Icons.touch_app_rounded,
+                    color: Color(0xFF29B6F6),
+                    size: 18,
+                  ),
+                  SizedBox(width: 8),
+                  Text(
+                    "TAP CONTROL (OPTION)",
+                    style: TextStyle(
+                      fontWeight: FontWeight.w900,
+                      fontSize: 11,
+                      letterSpacing: 1.2,
+                      color: Color(0xFF29B6F6),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: _buildMiniControlPill(
+                      label: "PASS (SKIP)",
+                      detail: "👈 Tap Left",
+                      color: const Color(0xFFFF3567),
+                      isDark: isDark,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _buildMiniControlPill(
+                      label: "CORRECT (+1)",
+                      detail: "Tap Right 👉",
+                      color: const Color(0xFF00E676),
+                      isDark: isDark,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 10),
+
+        // Settings Hint Pill (Tilt Sensitivity & Tap Control)
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: Colors.amber.withAlpha(isDark ? 35 : 20),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: Colors.amber.withAlpha(140)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.tune_rounded, color: Colors.amber, size: 16),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  "Tilt Sensitivity (Low/Normal/High) & Control Mode can be changed in Settings",
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: isDark ? Colors.amberAccent : Colors.amber.shade900,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ],
+          ),
         ),
       ],
     );
   }
 
-  Widget _buildTiltBar({
+  Widget _buildMiniControlPill({
     required String label,
-    required String subtitle,
-    required Color screenColor,
-    required bool isUp,
+    required String detail,
+    required Color color,
     required bool isDark,
   }) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: screenColor.withAlpha(isDark ? 40 : 25),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: screenColor, width: 2),
+        color: color.withAlpha(isDark ? 35 : 20),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withAlpha(160)),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            isUp ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
-            color: screenColor,
-            size: 28,
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 9,
+              fontWeight: FontWeight.w900,
+              color: color,
+              letterSpacing: 0.5,
+            ),
           ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
+          const SizedBox(height: 1),
+          Text(
+            detail,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+              color: isDark ? Colors.white : Colors.black87,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildScorecardShareDemo(bool isDark) {
+    return Container(
+      width: double.infinity,
+      constraints: const BoxConstraints(maxWidth: 320),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF1E1E28) : Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: const Color(0xFFFFEA00).withAlpha(140),
+          width: 2,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFFFFEA00).withAlpha(40),
+            blurRadius: 18,
+            spreadRadius: 2,
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: const [
+                  Text("🏆", style: TextStyle(fontSize: 18)),
+                  SizedBox(width: 6),
+                  Text(
+                    "BUJHO SCORECARD",
+                    style: TextStyle(
+                      fontWeight: FontWeight.w900,
+                      fontSize: 11,
+                      letterSpacing: 1.5,
+                      color: Colors.amber,
+                    ),
+                  ),
+                ],
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: Colors.green.withAlpha(40),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Text(
+                  "+18 PTS",
                   style: TextStyle(
-                    fontSize: 16,
                     fontWeight: FontWeight.w900,
-                    color: screenColor,
-                    letterSpacing: 1,
+                    fontSize: 11,
+                    color: Colors.greenAccent,
                   ),
                 ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            decoration: BoxDecoration(
+              color: isDark ? Colors.black38 : Colors.grey.shade100,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: [
+                _buildScoreStat("🔥 5 STREAK", "MAX COMBO", Colors.orange),
+                _buildScoreStat("✅ 18/20", "ACCURACY", Colors.green),
+                _buildScoreStat("👑 LEGEND", "STATUS", Colors.amber),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFFFFEA00), Color(0xFFFF9100)],
+              ),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: const [
+                Icon(CupertinoIcons.share, size: 16, color: Colors.black),
+                SizedBox(width: 8),
                 Text(
-                  subtitle,
+                  "SHARE SCORECARD TO SOCIALS",
                   style: TextStyle(
+                    fontWeight: FontWeight.w900,
                     fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                    color: isDark ? Colors.white70 : Colors.black87,
+                    color: Colors.black,
+                    letterSpacing: 0.8,
                   ),
                 ),
               ],
@@ -612,6 +843,29 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildScoreStat(String val, String label, Color color) {
+    return Column(
+      children: [
+        Text(
+          val,
+          style: TextStyle(
+            fontWeight: FontWeight.w900,
+            fontSize: 11,
+            color: color,
+          ),
+        ),
+        Text(
+          label,
+          style: const TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: 8,
+            color: Colors.grey,
+          ),
+        ),
+      ],
     );
   }
 }

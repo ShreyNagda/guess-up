@@ -676,6 +676,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
 
+              const SizedBox(height: 28),
+
+              // --- 5. Founding Testers Section ---
+              _buildSectionTitle("FOUNDING TESTERS 👑", textColor),
+              _buildFoundingTestersSection(
+                isDark,
+                textColor,
+                borderColor,
+                primaryColor,
+              ),
+
               const SizedBox(height: 30),
             ],
           ),
@@ -818,4 +829,283 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     );
   }
+
+  Widget _buildFoundingTestersSection(
+    bool isDark,
+    Color textColor,
+    Color borderColor,
+    Color primaryColor,
+  ) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: isDark ? AppTheme.darkSurfaceColor : Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: borderColor, width: 1.5),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.amber.withAlpha(isDark ? 50 : 30),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  CupertinoIcons.star_fill,
+                  color: Colors.amber,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      "SPECIAL THANKS",
+                      style: TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 14,
+                        letterSpacing: 1.2,
+                        color: textColor,
+                      ),
+                    ),
+                    Text(
+                      "Our early champions who tested, broke, and helped shape Bujho!",
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: textColor.withAlpha(150),
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          const Divider(),
+          const SizedBox(height: 10),
+
+          ListView.separated(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: _foundingTesters.length,
+            separatorBuilder: (context, index) => const SizedBox(height: 10),
+            itemBuilder: (context, index) {
+              final tester = _foundingTesters[index];
+              return Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? Colors.white.withAlpha(8)
+                      : Colors.black.withAlpha(4),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: isDark
+                        ? Colors.white.withAlpha(15)
+                        : Colors.black.withAlpha(10),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    // Avatar Gradient Circle
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: tester.gradient,
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: tester.gradient.first.withAlpha(80),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: Center(
+                        child: Text(
+                          "#0${index + 1}",
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+
+                    // Details
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  tester.name,
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w900,
+                                    fontSize: 14,
+                                    color: textColor,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: primaryColor.withAlpha(isDark ? 40 : 25),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  tester.role,
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 9,
+                                    color: primaryColor,
+                                    letterSpacing: 0.5,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 5),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.purple.withAlpha(isDark ? 40 : 20),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      CupertinoIcons.sparkles,
+                                      size: 10,
+                                      color: Colors.purpleAccent,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      tester.badge,
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w700,
+                                        color: isDark
+                                            ? Colors.purpleAccent
+                                            : Colors.purple.shade700,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: textColor.withAlpha(isDark ? 20 : 12),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  tester.favoriteDeck,
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w600,
+                                    color: textColor.withAlpha(180),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
 }
+
+class _FoundingTesterItem {
+  final String name;
+  final String role;
+  final String badge;
+  final String favoriteDeck;
+  final List<Color> gradient;
+
+  const _FoundingTesterItem({
+    required this.name,
+    required this.role,
+    required this.badge,
+    required this.favoriteDeck,
+    required this.gradient,
+  });
+}
+
+const List<_FoundingTesterItem> _foundingTesters = [
+  _FoundingTesterItem(
+    name: "Atharva Patil",
+    role: "Founding Tester #01",
+    badge: "The Game breaker",
+    favoriteDeck: "🏏 Cricket Fever",
+    gradient: [Color(0xFFFF4081), Color(0xFFFF9100)],
+  ),
+  _FoundingTesterItem(
+    name: "Harsh Nagda",
+    role: "Founding Tester #02",
+    badge: "Lead Bug Breaker",
+    favoriteDeck: "🎬 Bollywood Buff",
+    gradient: [Color(0xFF00E5FF), Color(0xFF3D5AFE)],
+  ),
+  _FoundingTesterItem(
+    name: "Siddharth Jain",
+    role: "Founding Tester #03",
+    badge: "Clue Master",
+    favoriteDeck: "🤡 Meme Central",
+    gradient: [Color(0xFFAA00FF), Color(0xFFFF4081)],
+  ),
+  _FoundingTesterItem(
+    name: "Shreshth Vora",
+    role: "Founding Tester #04",
+    badge: "Precision Tilter",
+    favoriteDeck: "🎒 Campus Life",
+    gradient: [Color(0xFF2979FF), Color(0xFFFF9100)],
+  ),
+  _FoundingTesterItem(
+    name: "Kunal Chaudari",
+    role: "Founding Tester #05",
+    badge: "Chaos Specialist",
+    favoriteDeck: "🌶️ Sweet & Spicy",
+    gradient: [Color(0xFF00E676), Color(0xFF00E5FF)],
+  ),
+];

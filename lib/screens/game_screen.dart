@@ -71,6 +71,11 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   int? _lastSecondBeeped;
   bool _isStartingCountdown = false;
 
+  // --- Auto-Orientation Alignment ---
+  DeviceOrientation? _currentOrientation;
+  DeviceOrientation? _candidateOrientation;
+  DateTime? _candidateOrientationStartTime;
+
   @override
   void initState() {
     super.initState();
@@ -82,7 +87,6 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     _streakConfettiController = ConfettiController(
       duration: const Duration(seconds: 2),
     );
-    _subscription = accelerometerEventStream().listen(_handleAccelerometer);
     _startAccelerometerListener();
     _fetchInitialWords();
     _initOrientationFlow();
@@ -133,16 +137,23 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   }
 
   void _setLandscapeOrientation() {
-    SystemChrome.setPreferredOrientations([
-      DeviceOrientation.landscapeLeft,
-      DeviceOrientation.landscapeRight,
-    ]);
+    if (_currentOrientation != null) {
+      SystemChrome.setPreferredOrientations([_currentOrientation!]);
+    } else {
+      SystemChrome.setPreferredOrientations([
+        DeviceOrientation.landscapeLeft,
+        DeviceOrientation.landscapeRight,
+      ]);
+    }
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
   }
 
   void _setPortraitOrientation() {
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+    _currentOrientation = null;
+    _candidateOrientation = null;
+    _candidateOrientationStartTime = null;
   }
 
   Future<void> _fetchInitialWords() async {
@@ -160,7 +171,49 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     }
   }
 
+  void _checkAutoOrientation(AccelerometerEvent event) {
+    if (isGameFinished || !mounted) return;
+
+    final double x = event.x;
+    final double y = event.y;
+    final double z = event.z;
+
+    // Detect landscape orientation based on gravity along X-axis:
+    // 1. |x| > |y|: Device is held in landscape rather than portrait
+    // 2. |x| > 3.0 m/s^2: Sufficient gravitational tilt along the short axis
+    // 3. |z| < 8.5 m/s^2: Exclude when laying flat on a surface
+    if (x.abs() > 3.0 && x.abs() > y.abs() && z.abs() < 8.5) {
+      final targetOrientation =
+          x > 0 ? DeviceOrientation.landscapeLeft : DeviceOrientation.landscapeRight;
+
+      if (_currentOrientation == null) {
+        // Immediate alignment on first detection so user never sees inverted content
+        _currentOrientation = targetOrientation;
+        _candidateOrientation = null;
+        _candidateOrientationStartTime = null;
+        SystemChrome.setPreferredOrientations([targetOrientation]);
+      } else if (targetOrientation != _currentOrientation) {
+        if (_candidateOrientation != targetOrientation) {
+          _candidateOrientation = targetOrientation;
+          _candidateOrientationStartTime = DateTime.now();
+        } else if (_candidateOrientationStartTime != null &&
+            DateTime.now().difference(_candidateOrientationStartTime!) >=
+                const Duration(milliseconds: 250)) {
+          _currentOrientation = targetOrientation;
+          _candidateOrientation = null;
+          _candidateOrientationStartTime = null;
+          SystemChrome.setPreferredOrientations([targetOrientation]);
+        }
+      } else {
+        _candidateOrientation = null;
+        _candidateOrientationStartTime = null;
+      }
+    }
+  }
+
   void _handleAccelerometer(AccelerometerEvent event) {
+    _checkAutoOrientation(event);
+
     lastZ = event.z;
     if (isGamePaused ||
         isGameFinished ||
@@ -203,7 +256,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
 
   void _startGetReadyCountdown() {
     GameAudioEngine().pauseBgm();
-    _stopAccelerometerListener(); // Stop redundant 60Hz sensor listening once forehead detected
+    // Keep accelerometer listener active throughout countdown & game so auto-orientation continues
     if (_isStartingCountdown) return;
     _isStartingCountdown = true;
     GameAudioEngine().playStartBeep();
@@ -271,6 +324,12 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     gameTimerController.pause();
     GameAudioEngine().setGameActive(false);
 
+    // Capture the last active word on screen when time expired or round ended
+    if (currentIndex < wordsList.length &&
+        !scoreMap.containsKey(wordsList[currentIndex])) {
+      scoreMap[wordsList[currentIndex]] = "Unanswered";
+    }
+
     if (mounted) {
       setState(() {
         isGamePaused = false;
@@ -322,18 +381,25 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(dialogContext).pop(false),
-                child: const Text("Cancel"),
+                child: const FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text("Cancel", maxLines: 1),
+                ),
               ),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.redAccent,
                 ),
                 onPressed: () => Navigator.of(dialogContext).pop(true),
-                child: const Text(
-                  "END ROUND",
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
+                child: const FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    "END ROUND",
+                    maxLines: 1,
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
               ),
@@ -449,7 +515,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     WakelockPlus.disable();
-    _subscription?.cancel();
+    _stopAccelerometerListener();
     _streakConfettiController.dispose();
     countdownTimer?.cancel();
     gameTimerController.dispose();
@@ -530,7 +596,8 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                       child: Center(child: _buildMainContent(theme)),
                     ),
 
-                    if (!isGamePaused &&
+                    if (_isTapControl &&
+                        !isGamePaused &&
                         !isGameFinished &&
                         isPlacedOnForehead &&
                         !isCountdownRunning)

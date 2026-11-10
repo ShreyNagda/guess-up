@@ -1,12 +1,9 @@
 import React, { useState } from "react";
-import Link from "next/link";
-import Image from "next/image";
-import { Lock, Mail, ShieldAlert, ArrowLeft } from "lucide-react";
 import { signInWithEmailAndPassword } from "firebase/auth";
 import { getFirebaseAuth } from "../../lib/firebase";
-import { Input } from "../ui/Input";
-import { Button } from "../ui/Button";
-import { ThemeToggle } from "../ui/ThemeToggle";
+
+// Fixed internal session duration: 24 hours
+const INTERNAL_SESSION_DURATION_MS = 24 * 60 * 60 * 1000;
 
 interface AdminAuthProps {
   onAuthenticated: () => void;
@@ -18,34 +15,55 @@ export function AdminAuth({ onAuthenticated }: AdminAuthProps) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const handleLogin = async (e: React.SubmitEvent<HTMLFormElement>) => {
+  const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError("");
     setLoading(true);
 
     try {
-      const auth = getFirebaseAuth();
-      await signInWithEmailAndPassword(auth, email.trim(), password);
+      // Pre-set the expiration timestamp before calling Firebase to prevent any race condition
+      const expiresAt = Date.now() + INTERNAL_SESSION_DURATION_MS;
       try {
         localStorage.setItem("bujho_admin_auth", "true");
         localStorage.setItem("guessup_admin_auth", "true");
+        localStorage.setItem("bujho_admin_auth_expires_at", String(expiresAt));
+        localStorage.setItem("bujho_admin_session_hours", "24");
       } catch (e) {}
+
+      const auth = getFirebaseAuth();
+      await signInWithEmailAndPassword(auth, email.trim(), password);
+
       onAuthenticated();
     } catch (err: any) {
       console.error("Firebase auth error:", err);
-      let msg = "Invalid Firebase admin credentials.";
+
+      // Clear the pre-set session on failure
+      try {
+        localStorage.removeItem("bujho_admin_auth");
+        localStorage.removeItem("guessup_admin_auth");
+        localStorage.removeItem("bujho_admin_auth_expires_at");
+        localStorage.removeItem("bujho_admin_session_hours");
+      } catch (e) {}
+
+      let msg = "Invalid admin credentials.";
+      const code = err?.code;
       if (
-        err?.code === "auth/invalid-credential" ||
-        err?.code === "auth/wrong-password"
+        code === "auth/invalid-credential" ||
+        code === "auth/wrong-password"
       ) {
-        msg = "Incorrect email or password for Firebase authentication.";
-      } else if (err?.code === "auth/user-not-found") {
-        msg = "No admin user found with this email address.";
-      } else if (err?.code === "auth/too-many-requests") {
-        msg = "Too many failed attempts. Please wait a moment and try again.";
+        msg = "Incorrect email or password. Verify credentials in Firebase Console.";
+      } else if (code === "auth/user-not-found") {
+        msg = "No user found with this email in Firebase Console (Authentication > Users).";
+      } else if (code === "auth/invalid-email") {
+        msg = "Please enter a valid email address.";
+      } else if (code === "auth/user-disabled") {
+        msg = "This admin user account has been disabled in Firebase Console.";
+      } else if (code === "auth/operation-not-allowed") {
+        msg = "Email/Password sign-in provider is disabled in Firebase Console. Please enable it under Authentication > Sign-in method.";
+      } else if (code === "auth/too-many-requests") {
+        msg = "Too many failed attempts. Please wait a moment before trying again.";
       } else if (err?.message) {
         msg = err.message;
-        console.log(msg);
       }
       setError(msg);
     } finally {
@@ -54,86 +72,70 @@ export function AdminAuth({ onAuthenticated }: AdminAuthProps) {
   };
 
   return (
-    <div className="min-h-screen flex flex-col justify-between p-4 sm:p-6 bg-brand-bg text-brand-text transition-colors duration-300 relative z-10">
-      {/* Top Header Bar */}
-      <header className="max-w-4xl mx-auto w-full flex items-center justify-between py-3">
-        <Link
-          href="/"
-          className="inline-flex items-center gap-2 text-xs sm:text-sm font-extrabold text-brand-muted hover:text-brand-text transition-colors group"
-          id="admin-auth-back-home"
-        >
-          <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
-          <span>Back to Home</span>
-        </Link>
-        <ThemeToggle />
-      </header>
-
-      {/* Login Card - Mobile First Responsive */}
-      <div className="w-full max-w-md mx-auto my-auto p-5 sm:p-8 rounded-3xl bg-brand-surface border border-brand-border shadow-2xl relative overflow-hidden">
-        <div className="text-center mb-6 pt-2">
-          <Image
-            src="/images/bujho-icon.png"
-            alt="Bujho Logo"
-            width={56}
-            height={56}
-            className="w-12 h-12 sm:w-14 sm:h-14 mx-auto mb-3 rounded-2xl object-contain border border-brand-border shadow-md"
-            priority
-          />
-          <h1 className="text-2xl sm:text-3xl font-lilita font-black tracking-tight text-brand-text uppercase">
-            Bujho Admin Login
-          </h1>
-          <p className="text-xs font-medium text-brand-muted mt-1">
-            Authenticate directly via Firebase Auth to manage decks &
-            playtesters
-          </p>
-        </div>
+    <div
+      style={{
+        fontFamily:
+          'Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+      }}
+      className="min-h-screen bg-slate-50 text-zinc-900 flex items-center justify-center p-4 selection:bg-party-orange selection:text-white"
+    >
+      <div className="w-full max-w-sm bg-white border border-zinc-200 rounded-lg p-6">
+        <h1 className="text-xl font-semibold text-zinc-900 mb-6">
+          Admin Login
+        </h1>
 
         {error && (
-          <div className="mb-4 p-3 rounded-xl bg-brand-pass/15 text-brand-pass text-xs font-bold border border-brand-pass/30 flex items-center gap-2">
-            <ShieldAlert className="w-4 h-4 shrink-0" />
-            <span>{error}</span>
+          <div className="mb-4 p-2.5 rounded-md bg-red-50 border border-red-200 text-red-700 text-xs leading-relaxed">
+            {error}
           </div>
         )}
 
         <form onSubmit={handleLogin} className="space-y-4">
-          <Input
-            label="Firebase Admin Email"
-            id="admin-email-input"
-            type="email"
-            placeholder="admin@bujho.app"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            icon={<Mail className="w-4 h-4" />}
-            required
-          />
+          <div>
+            <label
+              htmlFor="admin-email-input"
+              className="block text-xs font-medium text-zinc-500 mb-1.5"
+            >
+              Email
+            </label>
+            <input
+              id="admin-email-input"
+              type="email"
+              required
+              placeholder="admin@example.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="w-full h-9 px-3 rounded-md bg-white border border-zinc-200 text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-hidden focus:border-party-orange focus:ring-1 focus:ring-party-orange"
+            />
+          </div>
 
-          <Input
-            label="Password"
-            id="admin-password-input"
-            type="password"
-            placeholder="••••••••"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            icon={<Lock className="w-4 h-4" />}
-            required
-          />
+          <div>
+            <label
+              htmlFor="admin-password-input"
+              className="block text-xs font-medium text-zinc-500 mb-1.5"
+            >
+              Password
+            </label>
+            <input
+              id="admin-password-input"
+              type="password"
+              required
+              placeholder="••••••••"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="w-full h-9 px-3 rounded-md bg-white border border-zinc-200 text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-hidden focus:border-party-orange focus:ring-1 focus:ring-party-orange"
+            />
+          </div>
 
-          <Button
+          <button
             type="submit"
-            variant="primary"
-            size="lg"
-            fullWidth
-            isLoading={loading}
-            className="mt-3 text-sm sm:text-base font-extrabold shadow-lg"
+            disabled={loading}
+            className="w-full h-9 px-4 bg-party-orange hover:bg-orange-600 text-white text-sm font-medium rounded-md transition-colors cursor-pointer disabled:opacity-50 mt-2"
           >
-            Authenticate with Firebase
-          </Button>
+            {loading ? "Signing in..." : "Sign in"}
+          </button>
         </form>
       </div>
-
-      <footer className="text-center text-[11px] text-brand-muted font-bold py-3">
-        Bujho • Direct Firebase Authentication
-      </footer>
     </div>
   );
 }

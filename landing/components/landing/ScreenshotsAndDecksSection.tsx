@@ -78,11 +78,11 @@ export function ScreenshotsAndDecksSection() {
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true }}
       transition={{ duration: 0.4 }}
-      className="flex flex-col items-center w-full max-w-[290px] mx-auto"
+      className="flex flex-col items-center w-full max-w-72.5 mx-auto"
       aria-labelledby="step1-heading"
     >
       <figure className="w-full flex flex-col items-center m-0">
-        <div className="w-full max-w-[270px] rounded-[2.3rem] bg-neutral-950 p-2.5 shadow-phone-3d border-2 border-neutral-700/80 ring-1 ring-white/10 relative overflow-hidden group">
+        <div className="w-full max-w-67.5 rounded-[2.3rem] bg-neutral-950 p-2.5 shadow-phone-3d border-2 border-neutral-700/80 ring-1 ring-white/10 relative overflow-hidden group">
           {/* Phone Notch/Island */}
           <div className="absolute top-4 left-1/2 -translate-x-1/2 w-20 h-4 bg-black rounded-full z-20 flex items-center justify-center">
             <div className="w-2.5 h-2.5 rounded-full bg-neutral-900 border border-neutral-800" />
@@ -121,11 +121,11 @@ export function ScreenshotsAndDecksSection() {
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true }}
       transition={{ duration: 0.4, delay: 0.1 }}
-      className="flex flex-col items-center w-full max-w-[340px] mx-auto"
+      className="flex flex-col items-center w-full max-w-85 mx-auto"
       aria-labelledby="step2-heading"
     >
       <figure className="w-full flex flex-col items-center m-0">
-        <div className="w-full max-w-[310px] rounded-[2rem] bg-neutral-950 p-2.5 shadow-phone-3d border-2 border-neutral-700/80 ring-1 ring-white/10 relative overflow-hidden group">
+        <div className="w-full max-w-77.5 rounded-4xl bg-neutral-950 p-2.5 shadow-phone-3d border-2 border-neutral-700/80 ring-1 ring-white/10 relative overflow-hidden group">
           {/* Landscape Side Notch */}
           <div className="absolute top-1/2 left-3 -translate-y-1/2 w-3.5 h-12 bg-black rounded-full z-20" />
 
@@ -194,12 +194,12 @@ export function ScreenshotsAndDecksSection() {
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true }}
       transition={{ duration: 0.4, delay: 0.2 }}
-      className="flex flex-col items-center w-full max-w-[340px] mx-auto"
+      className="flex flex-col items-center w-full max-w-85 mx-auto"
       aria-labelledby="step3-heading"
     >
       <figure className="w-full flex flex-col items-center m-0">
         <div
-          className={`w-full max-w-[310px] rounded-[2rem] bg-neutral-950 p-2.5 shadow-phone-3d border-2 transition-colors duration-300 ring-1 relative overflow-hidden group ${
+          className={`w-full max-w-77.5 rounded-4xl bg-neutral-950 p-2.5 shadow-phone-3d border-2 transition-colors duration-300 ring-1 relative overflow-hidden group ${
             activeTiltTab === "correct"
               ? "border-emerald-500/70 ring-emerald-500/20"
               : "border-red-500/70 ring-red-500/20"
@@ -285,11 +285,11 @@ export function ScreenshotsAndDecksSection() {
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true }}
       transition={{ duration: 0.4, delay: 0.3 }}
-      className="flex flex-col items-center w-full max-w-[290px] mx-auto"
+      className="flex flex-col items-center w-full max-w-72.5 mx-auto"
       aria-labelledby="step4-heading"
     >
       <figure className="w-full flex flex-col items-center m-0">
-        <div className="w-full max-w-[270px] rounded-[2.3rem] bg-neutral-950 p-2.5 shadow-phone-3d border-2 border-brand-primary/60 ring-1 ring-brand-primary/20 relative overflow-hidden group">
+        <div className="w-full max-w-67.5 rounded-[2.3rem] bg-neutral-950 p-2.5 shadow-phone-3d border-2 border-brand-primary/60 ring-1 ring-brand-primary/20 relative overflow-hidden group">
           {/* Phone Notch/Island */}
           <div className="absolute top-4 left-1/2 -translate-x-1/2 w-20 h-4 bg-black rounded-full z-20 flex items-center justify-center">
             <div className="w-2.5 h-2.5 rounded-full bg-neutral-900 border border-neutral-800" />

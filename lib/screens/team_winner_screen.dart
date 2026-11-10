@@ -616,12 +616,16 @@ class _TeamWinnerScreenState extends State<TeamWinnerScreen>
                             ),
                           ),
                           icon: const Icon(CupertinoIcons.bolt_fill, size: 24),
-                          label: const Text(
-                            "SUDDEN DEATH TIEBREAKER (30s)",
-                            style: TextStyle(
-                              fontWeight: FontWeight.w900,
-                              fontSize: 15,
-                              letterSpacing: 0.5,
+                          label: const FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              "SUDDEN DEATH TIEBREAKER (30s)",
+                              maxLines: 1,
+                              style: TextStyle(
+                                fontWeight: FontWeight.w900,
+                                fontSize: 15,
+                                letterSpacing: 0.5,
+                              ),
                             ),
                           ),
                         ),
@@ -654,12 +658,16 @@ class _TeamWinnerScreenState extends State<TeamWinnerScreen>
                                   ),
                                 )
                                 : const Icon(CupertinoIcons.share, size: 20),
-                        label: Text(
-                          _isSharing ? "GENERATING CARD..." : "SHARE SCORECARD",
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w900,
-                            fontSize: 15,
-                            letterSpacing: 0.8,
+                        label: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            _isSharing ? "GENERATING CARD..." : "SHARE SCORECARD",
+                            maxLines: 1,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w900,
+                              fontSize: 15,
+                              letterSpacing: 0.8,
+                            ),
                           ),
                         ),
                       ),
@@ -684,12 +692,16 @@ class _TeamWinnerScreenState extends State<TeamWinnerScreen>
                           ),
                         ),
                         icon: const Icon(CupertinoIcons.repeat, size: 22),
-                        label: const Text(
-                          "PLAY AGAIN (REMATCH)",
-                          style: TextStyle(
-                            fontWeight: FontWeight.w900,
-                            fontSize: 16,
-                            letterSpacing: 0.8,
+                        label: const FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            "PLAY AGAIN (REMATCH)",
+                            maxLines: 1,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w900,
+                              fontSize: 16,
+                              letterSpacing: 0.8,
+                            ),
                           ),
                         ),
                       ),
@@ -718,12 +730,16 @@ class _TeamWinnerScreenState extends State<TeamWinnerScreen>
                                 CupertinoIcons.slider_horizontal_3,
                                 size: 18,
                               ),
-                              label: const Text(
-                                "SETTINGS",
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 13,
-                                  letterSpacing: 0.5,
+                              label: const FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  "SETTINGS",
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 13,
+                                    letterSpacing: 0.5,
+                                  ),
                                 ),
                               ),
                             ),
@@ -748,12 +764,16 @@ class _TeamWinnerScreenState extends State<TeamWinnerScreen>
                                 CupertinoIcons.house_fill,
                                 size: 18,
                               ),
-                              label: const Text(
-                                "MAIN MENU",
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 13,
-                                  letterSpacing: 0.5,
+                              label: const FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  "MAIN MENU",
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 13,
+                                    letterSpacing: 0.5,
+                                  ),
                                 ),
                               ),
                             ),
