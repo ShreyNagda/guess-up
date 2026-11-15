@@ -1,0 +1,101 @@
+{
+  "schemaVersion": 2,
+  "decks": [
+    {
+      "id": "bollywood-buff",
+      "name": "Bollywood Buff",
+      "description": "Classic Bollywood words for party nights.",
+      "icon": "🎬",
+      "gradient": {
+        "type": "linear",
+        "begin": "topLeft",
+        "end": "bottomRight",
+        "colors": ["#FF6B6B", "#4ECDC4"],
+        "stops": null
+      },
+      "isAvailable": true,
+      "isTrending": true,
+      "sortOrder": 1,
+      "words": [
+        "Shah Rukh Khan",
+        "Dilwale Dulhania Le Jayenge",
+        "Kabhi Khushi Kabhie Gham",
+        "Ranveer Singh",
+        "Mogambo"
+      ],
+      "version": 1
+    },
+    {
+      "id": "aamchi-mumbai",
+      "name": "Aamchi Mumbai",
+      "description": "Mumbai places, culture, and street life.",
+      "icon": "🏙️",
+      "gradient": {
+        "type": "linear",
+        "begin": "topLeft",
+        "end": "bottomRight",
+        "colors": ["#FFB347", "#FFCC33", "#FF6F61"],
+        "stops": [0.0, 0.55, 1.0]
+      },
+      "isAvailable": true,
+      "isTrending": false,
+      "sortOrder": 2,
+      "words": [
+        "Vada Pav",
+        "Marine Drive",
+        "Bandra",
+        "Local Train",
+        "Gateway of India"
+      ],
+      "version": 1
+    },
+    {
+      "id": "desi-memes",
+      "name": "Desi Memes",
+      "description": "Viral internet moments and desi references.",
+      "icon": "😂",
+      "gradient": {
+        "type": "radial",
+        "begin": "center",
+        "end": "bottomRight",
+        "colors": ["#7F00FF", "#E100FF"],
+        "stops": null
+      },
+      "isAvailable": true,
+      "isTrending": true,
+      "sortOrder": 3,
+      "words": [
+        "Rasode Mein Kaun Tha",
+        "Pawri Ho Rahi Hai",
+        "Yeh Bik Gayi Hai Gormint",
+        "Binod",
+        "Jal Lijiye"
+      ],
+      "version": 1
+    },
+    {
+      "id": "cricket-fever",
+      "name": "Cricket Fever",
+      "description": "Indian cricket legends and iconic moments.",
+      "icon": "🏏",
+      "gradient": {
+        "type": "linear",
+        "begin": "topCenter",
+        "end": "bottomCenter",
+        "colors": ["#00C853", "#64DD17", "#AEEA00"],
+        "stops": [0.0, 0.5, 1.0]
+      },
+      "isAvailable": true,
+      "isTrending": false,
+      "sortOrder": 4,
+      "words": [
+        "Sachin Tendulkar",
+        "MS Dhoni",
+        "Virat Kohli",
+        "World Cup",
+        "Chepauk"
+      ],
+      "version": 1
+    }
+  ]
+}

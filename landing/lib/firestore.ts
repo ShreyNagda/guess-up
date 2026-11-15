@@ -1,24 +1,12 @@
 import {
   collection,
-  addDoc,
-  getDoc,
   getDocs,
   doc,
-  updateDoc,
   setDoc,
   deleteDoc,
   serverTimestamp,
-  query,
-  orderBy,
 } from "firebase/firestore";
 import { getDb } from "./firebase";
-
-export interface Tester {
-  id?: string;
-  name: string;
-  email: string;
-  createdAt: any;
-}
 
 export interface Deck {
   id?: string;
@@ -33,71 +21,10 @@ export interface Deck {
   gradient?: string[];
   updatedAt?: any;
 
-  // Compatibility aliases for UI code
+  // Compatibility aliases
   title?: string;
   cards?: string[];
   desc?: string;
-}
-
-export async function addTesterToFirestore(
-  name: string,
-  email: string,
-): Promise<{ success: boolean; alreadyRegistered?: boolean; error?: string }> {
-  const cleanName = name.trim();
-  const cleanEmail = email.trim().toLowerCase();
-
-  try {
-    const db = getDb();
-    const docRef = doc(db, "testers", cleanEmail);
-    const docSnap = await getDoc(docRef);
-
-    if (docSnap.exists()) {
-      return {
-        success: false,
-        alreadyRegistered: true,
-        error: "This email is already registered for early access!",
-      };
-    }
-
-    await setDoc(docRef, {
-      name: cleanName,
-      email: cleanEmail,
-      createdAt: serverTimestamp(),
-    });
-    return { success: true };
-  } catch (error: any) {
-    console.error("Firestore add tester error:", error);
-    return {
-      success: false,
-      error: error?.message || "Something went wrong. Please try again.",
-    };
-  }
-}
-
-export async function getTestersFromFirestore(): Promise<Tester[]> {
-  try {
-    const db = getDb();
-    const q = query(collection(db, "testers"), orderBy("createdAt", "desc"));
-    const snapshot = await getDocs(q);
-    return snapshot.docs.map((docSnap) => {
-      const data = docSnap.data();
-      let dateStr = new Date().toISOString();
-      if (data.createdAt && typeof data.createdAt.toDate === "function") {
-        dateStr = data.createdAt.toDate().toISOString();
-      } else if (typeof data.createdAt === "string") {
-        dateStr = data.createdAt;
-      }
-      return {
-        id: docSnap.id,
-        name: data.name || "Anonymous",
-        email: data.email || "",
-        createdAt: dateStr,
-      };
-    });
-  } catch (error) {
-    console.warn("Firestore get testers warning:", error);
-    return [];
-  }
 }
 
 export async function getDecksFromFirestore(): Promise<Deck[]> {
@@ -327,126 +254,5 @@ export async function deleteDeckFromFirestore(id: string): Promise<void> {
     await deleteDoc(doc(db, "categories", id));
   } catch (e) {
     await deleteDoc(doc(db, "decks", id));
-  }
-}
-
-export async function cleanAndSanitizeFirestoreDecks(): Promise<{
-  success: boolean;
-  count: number;
-}> {
-  try {
-    const db = getDb();
-    const snapshot = await getDocs(collection(db, "categories"));
-    let count = 0;
-    for (const docSnap of snapshot.docs) {
-      const data = docSnap.data();
-      const nameVal = (data.name || data.title || "Untitled Deck").trim();
-      const descVal = (data.description || data.desc || "").trim();
-      const wordsList =
-        Array.isArray(data.words) && data.words.length > 0
-          ? data.words
-          : Array.isArray(data.cards)
-            ? data.cards
-            : [];
-      const cleanWords = wordsList
-        .map((w: any) => String(w).replace(/"/g, "").trim())
-        .filter((w: string) => w.length > 0);
-
-      const cleanGradient = Array.isArray(data.gradient)
-        ? data.gradient
-            .map((c: any) => String(c).trim())
-            .filter((c: string) => c.length > 0)
-            .slice(0, 3)
-        : undefined;
-
-      const cleanPayload: Record<string, any> = {
-        name: nameVal,
-        description: descVal,
-        icon: data.icon || "🎬",
-        isAvailable:
-          data.isAvailable !== undefined ? Boolean(data.isAvailable) : true,
-        isTrending: Boolean(data.isTrending),
-        sortOrder: Number(data.sortOrder || 0),
-        words: cleanWords,
-        wordsCount: cleanWords.length,
-        updatedAt: serverTimestamp(),
-      };
-      if (cleanGradient && cleanGradient.length > 0) {
-        cleanPayload.gradient = cleanGradient;
-      }
-
-      await setDoc(doc(db, "categories", docSnap.id), cleanPayload);
-      count++;
-    }
-    return { success: true, count };
-  } catch (error: any) {
-    console.error("Error sanitizing Firestore decks:", error);
-    return { success: false, count: 0 };
-  }
-}
-
-export async function addFeedbackToFirestore(
-  rating: number,
-  feedback: string,
-  name: string,
-  role: string,
-): Promise<{ success: boolean; error?: string }> {
-  const cleanName = name.trim();
-  const cleanRole = role.trim();
-  const cleanFeedback = feedback.trim();
-
-  if (!cleanName || !cleanRole || !cleanFeedback || rating < 1 || rating > 5) {
-    return {
-      success: false,
-      error: "Please fill out all required fields with a valid star rating.",
-    };
-  }
-
-  try {
-    const db = getDb();
-    await addDoc(collection(db, "feedback"), {
-      rating,
-      feedback: cleanFeedback,
-      name: cleanName,
-      role: cleanRole,
-      createdAt: serverTimestamp(),
-    });
-    return { success: true };
-  } catch (error: any) {
-    console.error("Firestore add feedback error:", error);
-    return {
-      success: false,
-      error: error?.message || "Something went wrong. Please try again.",
-    };
-  }
-}
-
-export interface FeedbackEntry {
-  id?: string;
-  name: string;
-  role: string;
-  rating: number;
-  feedback: string;
-  createdAt?: any;
-}
-
-export async function getFeedbackFromFirestore(): Promise<FeedbackEntry[]> {
-  try {
-    const db = getDb();
-    const q = query(collection(db, "feedback"), orderBy("createdAt", "desc"));
-    const snapshot = await getDocs(q);
-    return snapshot.docs.map((docSnap) => {
-      const data = docSnap.data();
-      return {
-        id: docSnap.id,
-        name: data.name || "Anonymous Player",
-        role: data.role || "House Party Host",
-        rating: typeof data.rating === "number" ? data.rating : 5,
-        feedback: data.feedback || "",
-      };
-    });
-  } catch (error) {
-    console.warn("Firestore get feedback warning:", error);
-    return [];
   }
 }

@@ -1,8 +1,16 @@
 "use client";
 
 import React, { useState } from "react";
+import Image from "next/image";
 import { motion } from "framer-motion";
-import { Sparkles, CheckCircle2, XCircle, Flame, Rocket, PlusCircle } from "lucide-react";
+import {
+  Sparkles,
+  CheckCircle2,
+  XCircle,
+  Flame,
+  Rocket,
+  PlusCircle,
+} from "lucide-react";
 
 interface DeckItem {
   name: string;
@@ -51,11 +59,10 @@ export function ScreenshotsAndDecksSection() {
 
   // The remaining 5 decks in the app
   const remainingDecks = [
-    { name: "Incredible India", emoji: "🕌" },
-    { name: "Desi Nostalgia", emoji: "📼" },
-    { name: "Meme Central", emoji: "🤡" },
-    { name: "Campus Life", emoji: "🎒" },
-    { name: "Filmi Dialogues", emoji: "🗣️" },
+    { name: "Incredible India", emoji: "IN" },
+    { name: "Meme News", emoji: "😎" },
+    { name: "Daily deeds", emoji: "📦" },
+    { name: "Corporate Chaos", emoji: "💼" },
   ];
 
   // Upcoming Decks on the way
@@ -90,11 +97,12 @@ export function ScreenshotsAndDecksSection() {
 
           {/* Real Screenshot */}
           <div className="relative w-full aspect-9/19.5 rounded-[1.8rem] overflow-hidden bg-neutral-900">
-            <img
+            <Image
               src="/screenshots/deck-select.png"
               alt="Bujho Deck Selection Screen - Choose from 8 Desi Decks"
-              className="w-full h-full object-cover select-none"
-              loading="lazy"
+              fill
+              sizes="(max-width: 768px) 100vw, 320px"
+              className="object-cover select-none"
             />
           </div>
         </div>
@@ -104,7 +112,10 @@ export function ScreenshotsAndDecksSection() {
           <span className="font-lilita text-xs uppercase px-2.5 py-1 rounded-full bg-brand-primary/15 text-brand-primary border border-brand-primary/30">
             Step 1
           </span>
-          <h3 id="step1-heading" className="font-lilita text-xl sm:text-2xl text-brand-text uppercase tracking-tight mt-2">
+          <h3
+            id="step1-heading"
+            className="font-lilita text-xl sm:text-2xl text-brand-text uppercase tracking-tight mt-2"
+          >
             Pick a Deck
           </h3>
           <p className="font-manrope text-xs sm:text-sm text-brand-muted font-bold mt-1">
@@ -131,21 +142,25 @@ export function ScreenshotsAndDecksSection() {
 
           {/* Interactive toggle between forehead prompt & active clue */}
           <div className="relative w-full aspect-video rounded-3xl overflow-hidden bg-neutral-900">
-            <img
+            <Image
               src={
                 activeGameplayTab === "clue"
                   ? "/screenshots/gameplay-word.png"
                   : "/screenshots/forehead-prompt.png"
               }
               alt="Bujho Gameplay In-Game Clue and Forehead Screen"
-              className="w-full h-full object-cover select-none transition-all duration-300"
-              loading="lazy"
+              fill
+              sizes="(max-width: 768px) 100vw, 380px"
+              className="object-cover select-none transition-all duration-300"
             />
           </div>
         </div>
 
         {/* View Switcher Chips (Semantic Nav + Buttons) */}
-        <nav aria-label="Step 2 gameplay screen views" className="flex items-center gap-1.5 mt-3">
+        <nav
+          aria-label="Step 2 gameplay screen views"
+          className="flex items-center gap-1.5 mt-3"
+        >
           <button
             type="button"
             onClick={() => setActiveGameplayTab("clue")}
@@ -177,7 +192,10 @@ export function ScreenshotsAndDecksSection() {
           <span className="font-lilita text-xs uppercase px-2.5 py-1 rounded-full bg-party-cyan/15 text-party-cyan border border-party-cyan/30">
             Step 2
           </span>
-          <h3 id="step2-heading" className="font-lilita text-xl sm:text-2xl text-brand-text uppercase tracking-tight mt-2">
+          <h3
+            id="step2-heading"
+            className="font-lilita text-xl sm:text-2xl text-brand-text uppercase tracking-tight mt-2"
+          >
             Forehead Up
           </h3>
           <p className="font-manrope text-xs sm:text-sm text-brand-muted font-bold mt-1">
@@ -210,7 +228,7 @@ export function ScreenshotsAndDecksSection() {
 
           {/* Real App Screenshot: Correct vs Pass */}
           <div className="relative w-full aspect-video rounded-3xl overflow-hidden bg-neutral-900">
-            <img
+            <Image
               src={
                 activeTiltTab === "correct"
                   ? "/screenshots/gameplay-correct.png"
@@ -221,14 +239,18 @@ export function ScreenshotsAndDecksSection() {
                   ? "Bujho Correct Flash Screen - Tilt Down"
                   : "Bujho Pass Flash Screen - Tilt Up"
               }
-              className="w-full h-full object-cover select-none transition-all duration-300"
-              loading="lazy"
+              fill
+              sizes="(max-width: 768px) 100vw, 380px"
+              className="object-cover select-none transition-all duration-300"
             />
           </div>
         </div>
 
         {/* Correct / Pass Switcher Chips (Semantic Nav + Buttons) */}
-        <nav aria-label="Step 3 tilt reaction test" className="flex items-center gap-1.5 mt-3">
+        <nav
+          aria-label="Step 3 tilt reaction test"
+          className="flex items-center gap-1.5 mt-3"
+        >
           <button
             type="button"
             onClick={() => setActiveTiltTab("correct")}
@@ -268,7 +290,10 @@ export function ScreenshotsAndDecksSection() {
           >
             Step 3
           </span>
-          <h3 id="step3-heading" className="font-lilita text-xl sm:text-2xl text-brand-text uppercase tracking-tight mt-2">
+          <h3
+            id="step3-heading"
+            className="font-lilita text-xl sm:text-2xl text-brand-text uppercase tracking-tight mt-2"
+          >
             Tilt to Score
           </h3>
           <p className="font-manrope text-xs sm:text-sm text-brand-muted font-bold mt-1">
@@ -297,11 +322,12 @@ export function ScreenshotsAndDecksSection() {
 
           {/* Real Screenshot */}
           <div className="relative w-full aspect-9/19.5 rounded-[1.8rem] overflow-hidden bg-neutral-900">
-            <img
+            <Image
               src="/screenshots/result-scorecard.png"
               alt="Bujho Solo Scorecard Result Screen - Shareable Victory Card"
-              className="w-full h-full object-cover select-none"
-              loading="lazy"
+              fill
+              sizes="(max-width: 768px) 100vw, 320px"
+              className="object-cover select-none"
             />
           </div>
         </div>
@@ -311,7 +337,10 @@ export function ScreenshotsAndDecksSection() {
           <span className="font-lilita text-xs uppercase px-2.5 py-1 rounded-full bg-brand-primary/15 text-brand-primary border border-brand-primary/30">
             Step 4
           </span>
-          <h3 id="step4-heading" className="font-lilita text-xl sm:text-2xl text-brand-text uppercase tracking-tight mt-2">
+          <h3
+            id="step4-heading"
+            className="font-lilita text-xl sm:text-2xl text-brand-text uppercase tracking-tight mt-2"
+          >
             Epic Scorecard
           </h3>
           <p className="font-manrope text-xs sm:text-sm text-brand-muted font-bold mt-1">
@@ -335,7 +364,10 @@ export function ScreenshotsAndDecksSection() {
             <Sparkles className="w-3.5 h-3.5" />
             Actual App Gameplay
           </div>
-          <h2 id="gameplay-heading" className="font-lilita text-5xl sm:text-7xl md:text-8xl text-brand-text uppercase tracking-tight">
+          <h2
+            id="gameplay-heading"
+            className="font-lilita text-5xl sm:text-7xl md:text-8xl text-brand-text uppercase tracking-tight"
+          >
             See it. Play it.
           </h2>
           <p className="font-manrope text-base sm:text-lg text-brand-muted font-bold mt-2">
@@ -379,16 +411,24 @@ export function ScreenshotsAndDecksSection() {
         {/* ---------------------------------------------------- */}
         {/* THE DECK GRID: 3 Decks + "+5 in the game"             */}
         {/* ---------------------------------------------------- */}
-        <section id="decks" aria-labelledby="decks-heading" className="pt-8 border-t border-brand-border">
+        <section
+          id="decks"
+          aria-labelledby="decks-heading"
+          className="pt-8 border-t border-brand-border"
+        >
           <header className="mb-10 sm:mb-14">
             <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-brand-primary/10 border border-brand-primary/30 text-brand-primary font-lilita text-xs tracking-wider uppercase mb-3">
               No Fake Data • 100% Real
             </div>
-            <h3 id="decks-heading" className="font-lilita text-4xl sm:text-6xl text-brand-text uppercase tracking-tight">
+            <h3
+              id="decks-heading"
+              className="font-lilita text-4xl sm:text-6xl text-brand-text uppercase tracking-tight"
+            >
               8 hand-crafted decks. Zero boring words.
             </h3>
             <p className="font-manrope text-sm sm:text-base text-brand-muted font-bold mt-2">
-              Showing 3 featured decks below — plus 5 more already in the app. More interesting decks on the way!
+              Showing 3 featured decks below — plus 5 more already in the app.
+              More interesting decks on the way!
             </p>
           </header>
 
@@ -490,8 +530,9 @@ export function ScreenshotsAndDecksSection() {
                   More interesting decks on the way! 🚀
                 </h4>
                 <p className="font-manrope text-xs sm:text-sm text-brand-muted font-bold mt-1.5 leading-relaxed">
-                  We are constantly hand-curating fresh, chaotic desi decks based on community votes.
-                  Here are some of the themed decks currently in development:
+                  We are constantly hand-curating fresh, chaotic desi decks
+                  based on community votes. Here are some of the themed decks
+                  currently in development:
                 </p>
               </div>
 
@@ -521,9 +562,9 @@ export function ScreenshotsAndDecksSection() {
               <span className="font-lilita text-lg text-brand-primary uppercase tracking-wide">
                 100% Offline Game
               </span>
-              <span className="text-brand-muted">•</span>
-              <span className="font-manrope text-sm font-bold text-brand-muted">
-                8 playable decks today • Zero ads • Zero logins • Endless chaos
+              <span className="text-wrap font-manrope text-sm font-bold text-brand-muted">
+                • 8 playable decks today • Zero ads • Zero logins • Endless
+                chaos
               </span>
             </div>
           </div>

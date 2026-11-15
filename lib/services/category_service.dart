@@ -4,6 +4,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/services.dart' show rootBundle;
+import 'package:guess_up/data/local/hive/deck_hive.dart';
+import 'package:guess_up/data/local/hive/hive_boxes.dart';
+import 'package:guess_up/data/mappers/deck_mappers.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/category.dart';
@@ -113,30 +116,41 @@ class CategoryService {
   /// Alias for backward compatibility
   Future<void> clearCache() async => clearDeviceStorage();
 
-  /// Load offline fallback categories directly from bundled assets/data.json
+  /// Load offline fallback categories directly from bundled assets/data/default_decks.json
   Future<List<Category>> loadCategoriesFromDataJson() async {
     try {
-      final jsonString = await rootBundle.loadString('assets/data.json');
-      final Map<String, dynamic> jsonMap = json.decode(jsonString);
+      final jsonString = await rootBundle.loadString(
+        'assets/data/default_decks.json',
+      );
+      final dynamic decoded = json.decode(jsonString);
 
-      if (jsonMap.containsKey('categories') && jsonMap['categories'] is List) {
-        final List<dynamic> catList = jsonMap['categories'];
-        return catList
+      if (decoded is List) {
+        return decoded
             .map((c) => Category.fromJson(c as Map<String, dynamic>))
             .toList();
-      } else if (jsonMap.containsKey('words') && jsonMap['words'] is List) {
-        final List<dynamic> words = jsonMap['words'];
-        return [
-          Category(
-            id: 'classic_party',
-            name: 'Classic Party',
-            icon: '🎉',
-            words: words.map((e) => e.toString()).toList(),
-          ),
-        ];
+      } else if (decoded is Map<String, dynamic>) {
+        if (decoded.containsKey('categories') &&
+            decoded['categories'] is List) {
+          final List<dynamic> catList = decoded['categories'];
+          return catList
+              .map((c) => Category.fromJson(c as Map<String, dynamic>))
+              .toList();
+        } else if (decoded.containsKey('words') && decoded['words'] is List) {
+          final List<dynamic> words = decoded['words'];
+          return [
+            Category(
+              id: 'classic_party',
+              name: 'Classic Party',
+              icon: '🎉',
+              words: words.map((e) => e.toString()).toList(),
+            ),
+          ];
+        }
       }
     } catch (e) {
-      debugPrint("⚠️ Error reading offline fallback from data.json: $e");
+      debugPrint(
+        "⚠️ Error reading offline fallback from default_decks.json: $e",
+      );
     }
     return [];
   }
@@ -187,6 +201,26 @@ class CategoryService {
     }
 
     final box = await _box;
+
+    // Prefer the new offline-first decks box before legacy storage/network.
+    try {
+      final decksBox = await Hive.openBox<DeckHive>(HiveBoxes.decks);
+      if (!forceRefresh && decksBox.isNotEmpty) {
+        final categories =
+            decksBox.values
+                .map((hiveDeck) => DeckMapper.fromHive(hiveDeck))
+                .map(_toCategory)
+                .toList();
+
+        _cachedCategories = List<Category>.from(categories);
+        debugPrint(
+          "✅ [HIVE-STORAGE] Returning ${categories.length} categories from NEW DECKS BOX.",
+        );
+        return categories;
+      }
+    } catch (e) {
+      debugPrint("⚠️ [HIVE-STORAGE] Could not read new decks box: $e");
+    }
 
     if (forceRefresh) {
       debugPrint(
@@ -286,18 +320,41 @@ class CategoryService {
       if (offlineCategories.isNotEmpty) {
         await _saveToDeviceStorage(offlineCategories);
         debugPrint(
-          "✅ [HIVE-STORAGE] Seeded HIVE DEVICE STORAGE with ${offlineCategories.length} categories from bundled assets/data.json.",
+          "✅ [HIVE-STORAGE] Seeded HIVE DEVICE STORAGE with ${offlineCategories.length} categories from bundled assets/data/default_decks.json.",
         );
         return List<Category>.from(_cachedCategories!);
       }
     } catch (e) {
-      debugPrint("⚠️ [HIVE-STORAGE] Error reading local data.json: $e");
+      debugPrint(
+        "⚠️ [HIVE-STORAGE] Error reading local default_decks.json: $e",
+      );
     }
 
     debugPrint(
       "ℹ️ [HIVE-STORAGE] No categories found on Hive storage or network.",
     );
     return [];
+  }
+
+  Category _toCategory(dynamic deck) {
+    final gradientHex =
+        deck.gradient.colors
+            .map((c) => '#${c.toRadixString(16).padLeft(8, '0').toUpperCase()}')
+            .toList();
+
+    return Category(
+      id: deck.id,
+      name: deck.name,
+      icon: deck.icon,
+      words: List<String>.from(deck.words),
+      description: deck.description,
+      gradient: gradientHex,
+      isAvailable: deck.isAvailable,
+      isTrending: deck.isTrending,
+      sortOrder: deck.sortOrder,
+      wordsCount: deck.wordsCount,
+      updatedAt: deck.updatedAt,
+    );
   }
 
   Future<void> addCategory(Category category) async {

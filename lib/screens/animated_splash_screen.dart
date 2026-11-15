@@ -1,6 +1,4 @@
 import 'dart:async';
-import 'package:firebase_core/firebase_core.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_native_splash/flutter_native_splash.dart';
@@ -80,12 +78,6 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
     _updateProgress(0.2, "INITIALIZING...");
 
     try {
-      await Firebase.initializeApp();
-      FirebaseFirestore.instance.settings = const Settings(
-        persistenceEnabled: true,
-        sslEnabled: true,
-      );
-
       final storageService = GameStorageService();
       await storageService.init();
 

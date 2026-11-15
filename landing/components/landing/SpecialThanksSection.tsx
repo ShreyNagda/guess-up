@@ -2,7 +2,14 @@
 
 import React, { useState } from "react";
 import { motion } from "framer-motion";
-import { Heart, Sparkles, Award, ShieldCheck, ArrowDown, UserCheck } from "lucide-react";
+import {
+  Heart,
+  Sparkles,
+  Award,
+  ShieldCheck,
+  ArrowDown,
+  UserCheck,
+} from "lucide-react";
 
 interface SpecialThanksSectionProps {
   onJoinClick?: () => void;
@@ -55,7 +62,9 @@ const FOUNDING_TESTERS: FoundingTesterItem[] = [
   },
 ];
 
-export function SpecialThanksSection({ onJoinClick }: SpecialThanksSectionProps) {
+export function SpecialThanksSection({
+  onJoinClick,
+}: SpecialThanksSectionProps) {
   const [activeFilter, setActiveFilter] = useState<"all" | "core">("all");
 
   const handleScrollToSignup = (e: React.MouseEvent) => {
@@ -112,15 +121,17 @@ export function SpecialThanksSection({ onJoinClick }: SpecialThanksSectionProps)
             {/* Sub-headline */}
             <p className="font-manrope text-base sm:text-xl text-brand-muted font-bold leading-relaxed mb-6">
               Bujho was built in hostel rooms and late-night party sessions.
-              Huge love to our founding testers who yelled clues, broke early builds,
-              and helped shape the game before anyone else saw it.
+              Huge love to our founding testers who yelled clues, broke early
+              builds, and helped shape the game before anyone else saw it.
             </p>
 
             {/* Live Count & Verification Pill */}
             <div className="inline-flex flex-wrap items-center justify-center gap-2 sm:gap-3 px-4 py-2 rounded-2xl bg-brand-surface/90 border border-brand-border shadow-xs text-xs sm:text-sm font-manrope font-extrabold text-brand-text">
               <span className="flex items-center gap-1.5 text-emerald-500">
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping" />
-                <span className="font-black">{FOUNDING_TESTERS.length} Founding Testers</span>
+                <span className="font-black">
+                  {FOUNDING_TESTERS.length} Founding Testers
+                </span>
               </span>
               <span className="text-brand-muted">•</span>
               <span className="flex items-center gap-1 text-party-orange">
@@ -135,36 +146,6 @@ export function SpecialThanksSection({ onJoinClick }: SpecialThanksSectionProps)
             </div>
           </motion.div>
         </header>
-
-        {/* Solo Dev Warm Note Card */}
-        <aside
-          aria-label="Developer Acknowledgement"
-          className="mb-12 p-6 sm:p-8 rounded-3xl bg-brand-card/90 backdrop-blur-md border border-brand-border/80 shadow-card-light relative overflow-hidden"
-        >
-          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 sm:gap-6">
-            <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-linear-to-br from-party-orange via-brand-primary to-party-pink p-0.5 shrink-0 shadow-md">
-              <div className="w-full h-full rounded-[14px] bg-neutral-900 flex items-center justify-center text-2xl font-lilita text-brand-primary">
-                SN
-              </div>
-            </div>
-            <div className="flex-1">
-              <div className="flex items-center gap-2 mb-1.5">
-                <span className="font-lilita text-lg sm:text-xl text-brand-text uppercase">
-                  A Note from Shrey
-                </span>
-                <span className="px-2 py-0.5 rounded-md bg-party-orange/15 text-party-orange text-[10px] font-black uppercase tracking-wider">
-                  Solo Dev
-                </span>
-              </div>
-              <blockquote className="font-manrope text-xs sm:text-sm text-brand-muted font-bold leading-relaxed italic">
-                &ldquo;You cannot test a multiplayer party game alone in a room. These people answered
-                my late-night texts, installed buggy debug builds on their phones, and yelled words across
-                the table so I could fix tilt angles and deck timers. Every single one of them has a permanent spot in the Bujho credits.&rdquo;
-              </blockquote>
-            </div>
-          </div>
-        </aside>
-
         {/* Founding Testers Cards Grid - 5 Founding Testers */}
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 sm:gap-5 mb-14">
           {FOUNDING_TESTERS.map((tester, index) => (
@@ -186,7 +167,7 @@ export function SpecialThanksSection({ onJoinClick }: SpecialThanksSectionProps)
                 {/* Header with Avatar & Badge */}
                 <div className="flex items-center justify-between mb-3.5">
                   <div
-                    className={`w-12 h-12 rounded-xl bg-linear-to-br ${tester.gradient} p-0.5 shadow-sm group-hover:rotate-3 transition-transform`}
+                    className={`w-12 h-12 rounded-xl bg-linear-to-br ${tester.gradient} p-0.5 shadow-sm `}
                   >
                     <div className="w-full h-full rounded-[10px] bg-neutral-900 flex items-center justify-center font-lilita text-base text-white font-black tracking-wider">
                       {getInitials(tester.name)}
@@ -219,14 +200,40 @@ export function SpecialThanksSection({ onJoinClick }: SpecialThanksSectionProps)
                 <span className="px-2 py-0.5 rounded-md bg-brand-card border border-brand-border/60 text-brand-text">
                   {tester.badge}
                 </span>
-                <span className="text-[10px] text-brand-muted truncate max-w-25" title={tester.favoriteDeck}>
-                  {tester.favoriteDeck}
-                </span>
               </div>
             </motion.article>
           ))}
         </div>
-
+        {/* Solo Dev Warm Note Card */}
+        <aside
+          aria-label="Developer Acknowledgement"
+          className="mb-12 p-6 sm:p-8 rounded-3xl bg-brand-card/90 backdrop-blur-md border border-brand-border/80 shadow-card-light relative overflow-hidden"
+        >
+          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 sm:gap-6">
+            <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-linear-to-br from-party-orange via-brand-primary to-party-pink p-0.5 shrink-0 shadow-md">
+              <div className="w-full h-full rounded-[14px] bg-neutral-900 flex items-center justify-center text-2xl font-lilita text-brand-primary">
+                SN
+              </div>
+            </div>
+            <div className="flex-1">
+              <div className="flex items-center gap-2 mb-1.5">
+                <span className="font-lilita text-lg sm:text-xl text-brand-text uppercase">
+                  A Note from Shrey
+                </span>
+                <span className="px-2 py-0.5 rounded-md bg-party-orange/15 text-party-orange text-[10px] font-black uppercase tracking-wider">
+                  Solo Dev
+                </span>
+              </div>
+              <blockquote className="font-manrope text-xs sm:text-sm text-brand-muted font-bold leading-relaxed italic">
+                &ldquo;You cannot test a multiplayer party game alone in a room.
+                These people answered my late-night texts, installed buggy debug
+                builds on their phones, and yelled words across the table so I
+                could fix tilt angles and deck timers. Every single one of them
+                has a permanent spot in the Bujho credits.&rdquo;
+              </blockquote>
+            </div>
+          </div>
+        </aside>
         {/* Interactive Invitation Callout below the wall */}
         <motion.div
           initial={{ opacity: 0, y: 16 }}
@@ -244,7 +251,9 @@ export function SpecialThanksSection({ onJoinClick }: SpecialThanksSectionProps)
               Want your name on this wall &amp; in the game?
             </h3>
             <p className="font-manrope text-xs sm:text-sm text-brand-muted font-bold mt-1">
-              Join the founding tester roster right now. Download the latest test APK, test the decks with friends, and get permanent in-game credit.
+              Join the founding tester roster right now. Download the latest
+              test APK, test the decks with friends, and get permanent in-game
+              credit.
             </p>
           </div>
 

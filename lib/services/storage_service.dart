@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:guess_up/data/local/hive/deck_hive.dart';
 import 'package:guess_up/models/category.dart';
 import 'package:guess_up/models/schemas/category_entity.dart';
 import 'package:hive_flutter/hive_flutter.dart';
@@ -23,6 +24,9 @@ class GameStorageService {
 
     if (!Hive.isAdapterRegistered(1)) {
       Hive.registerAdapter(CategoryEntityAdapter());
+    }
+    if (!Hive.isAdapterRegistered(DeckHiveAdapter.adapterTypeId)) {
+      Hive.registerAdapter(DeckHiveAdapter());
     }
 
     _settingsBox = await Hive.openBox(_settingsBoxName);

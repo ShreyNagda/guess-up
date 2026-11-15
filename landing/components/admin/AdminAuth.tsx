@@ -1,12 +1,11 @@
+"use client";
+
 import React, { useState } from "react";
 import { signInWithEmailAndPassword } from "firebase/auth";
 import { getFirebaseAuth } from "../../lib/firebase";
 
-// Fixed internal session duration: 24 hours
-const INTERNAL_SESSION_DURATION_MS = 24 * 60 * 60 * 1000;
-
 interface AdminAuthProps {
-  onAuthenticated: () => void;
+  onAuthenticated?: () => void;
 }
 
 export function AdminAuth({ onAuthenticated }: AdminAuthProps) {
@@ -21,29 +20,13 @@ export function AdminAuth({ onAuthenticated }: AdminAuthProps) {
     setLoading(true);
 
     try {
-      // Pre-set the expiration timestamp before calling Firebase to prevent any race condition
-      const expiresAt = Date.now() + INTERNAL_SESSION_DURATION_MS;
-      try {
-        localStorage.setItem("bujho_admin_auth", "true");
-        localStorage.setItem("guessup_admin_auth", "true");
-        localStorage.setItem("bujho_admin_auth_expires_at", String(expiresAt));
-        localStorage.setItem("bujho_admin_session_hours", "24");
-      } catch (e) {}
-
       const auth = getFirebaseAuth();
       await signInWithEmailAndPassword(auth, email.trim(), password);
-
-      onAuthenticated();
+      if (onAuthenticated) {
+        onAuthenticated();
+      }
     } catch (err: any) {
       console.error("Firebase auth error:", err);
-
-      // Clear the pre-set session on failure
-      try {
-        localStorage.removeItem("bujho_admin_auth");
-        localStorage.removeItem("guessup_admin_auth");
-        localStorage.removeItem("bujho_admin_auth_expires_at");
-        localStorage.removeItem("bujho_admin_session_hours");
-      } catch (e) {}
 
       let msg = "Invalid admin credentials.";
       const code = err?.code;
@@ -79,8 +62,8 @@ export function AdminAuth({ onAuthenticated }: AdminAuthProps) {
       }}
       className="min-h-screen bg-slate-50 text-zinc-900 flex items-center justify-center p-4 selection:bg-party-orange selection:text-white"
     >
-      <div className="w-full max-w-sm bg-white border border-zinc-200 rounded-lg p-6">
-        <h1 className="text-xl font-semibold text-zinc-900 mb-6">
+      <div className="w-full max-w-sm bg-white border border-zinc-200 rounded-lg p-6 shadow-xs">
+        <h1 className="text-xl font-bold text-zinc-900 mb-6 tracking-tight">
           Admin Login
         </h1>
 
@@ -94,7 +77,7 @@ export function AdminAuth({ onAuthenticated }: AdminAuthProps) {
           <div>
             <label
               htmlFor="admin-email-input"
-              className="block text-xs font-medium text-zinc-500 mb-1.5"
+              className="block text-xs font-semibold text-zinc-700 mb-1.5"
             >
               Email
             </label>
@@ -102,9 +85,10 @@ export function AdminAuth({ onAuthenticated }: AdminAuthProps) {
               id="admin-email-input"
               type="email"
               required
-              placeholder="admin@example.com"
+              autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              placeholder="admin@bujho.app"
               className="w-full h-9 px-3 rounded-md bg-white border border-zinc-200 text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-hidden focus:border-party-orange focus:ring-1 focus:ring-party-orange"
             />
           </div>
@@ -112,7 +96,7 @@ export function AdminAuth({ onAuthenticated }: AdminAuthProps) {
           <div>
             <label
               htmlFor="admin-password-input"
-              className="block text-xs font-medium text-zinc-500 mb-1.5"
+              className="block text-xs font-semibold text-zinc-700 mb-1.5"
             >
               Password
             </label>
@@ -120,9 +104,10 @@ export function AdminAuth({ onAuthenticated }: AdminAuthProps) {
               id="admin-password-input"
               type="password"
               required
-              placeholder="••••••••"
+              autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
+              placeholder="••••••••••••"
               className="w-full h-9 px-3 rounded-md bg-white border border-zinc-200 text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-hidden focus:border-party-orange focus:ring-1 focus:ring-party-orange"
             />
           </div>
@@ -130,9 +115,9 @@ export function AdminAuth({ onAuthenticated }: AdminAuthProps) {
           <button
             type="submit"
             disabled={loading}
-            className="w-full h-9 px-4 bg-party-orange hover:bg-orange-600 text-white text-sm font-medium rounded-md transition-colors cursor-pointer disabled:opacity-50 mt-2"
+            className="w-full h-9 bg-party-orange hover:bg-orange-600 text-white font-medium text-xs rounded-md transition-colors cursor-pointer shadow-xs disabled:opacity-50 mt-2"
           >
-            {loading ? "Signing in..." : "Sign in"}
+            {loading ? "Authenticating..." : "Sign In to Admin"}
           </button>
         </form>
       </div>

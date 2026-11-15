@@ -95,3 +95,144 @@ Contributions are welcome! Please feel free to submit a Pull Request.
 ## 📄 License
 
 This project is licensed under the MIT License - see the [LICENSE.md](LICENSE.md) file for details.
+
+## 🛠️ Build Release Process
+
+### 📦 Automated Build and Release Scripts
+
+To streamline the build process and ensure consistent versioning, this project includes automated scripts that:
+
+1. Build the Android App Bundle (AAB) using Flutter
+2. Automatically rename the AAB file to include version information
+3. Copy the file to a user folder for tracking
+
+### 📁 File Locations After Build
+
+**Location 1: Flutter Default** (recommended for Play Console upload):
+```
+build/app/outputs/bundle/release/
+├── bujho-2.1.1-11.aab  ← Renamed with version info
+```
+
+**Location 2: User Tracking Folder** (for archival and tracking):
+```
+C:\Users\<username>\guess_up_builds\bujho-2.1.1-11.aab
+```
+
+### 📂 Build Process Steps
+
+**Step 1: Update Version Information**
+
+Update your `pubspec.yaml` file:
+
+```yaml
+version: 2.1.1+11  # Increment both version and versionCode
+```
+
+**Step 2: Run the Build Script**
+
+**For Windows Users:**
+```cmd
+build_release.bat
+```
+
+**For Unix/Linux/macOS Users:**
+```bash
+./build_release.sh
+```
+
+**Or use the Flutter command directly:**
+```bash
+flutter build appbundle release
+```
+
+**Step 3: Verify File Locations**
+
+After building, verify the AAB files are in:
+- Flutter default location: `build/app/outputs/bundle/release/bujho-{version}-{code}.aab`
+- User tracking folder: `C:\Users\<username>\guess_up_builds\bujho-2.1.1-11.aab`
+
+### 📄 Build Report
+
+A build report is automatically generated in your user folder (`guess_up_builds/build_report_{version}_{code}.txt`) containing:
+- Version information
+- File locations
+- Instructions for Play Console upload
+- Next steps for the next release
+
+### 📦 Example Build Process
+
+**Scenario: Releasing version 2.1.1**
+
+1. Update `pubspec.yaml`:
+   ```yaml
+   version: 2.1.1+11
+   ```
+
+2. Run the build script:
+   ```cmd
+   build_release.bat
+   ```
+
+3. Files created:
+   - Flutter default: `build/app/outputs/bundle/release/bujho-2.1.1-11.aab`
+   - User folder: `C:\Users\shrey\guess_up_builds\bujho-2.1.1-11.aab`
+   - Report: `build_report_2.1.1_11.txt`
+
+4. Upload to Play Console:
+   - Version code: `11` (from `versionCode` in pubspec.yaml)
+   - Release name: `2.1.1` (from `version` in pubspec.yaml)
+   - File: `bujho-2.1.1-11.aab`
+
+### 📝 Versioning Guidelines
+
+**Follow these rules for versioning:**
+
+- **versionCode** must always be a positive integer that increases with each release
+- **version** follows semantic versioning (major.minor.patch)
+- Both values must be updated before every release
+- Never reuse version numbers
+
+### 📋 Common Version Scenarios
+
+| Scenario | Version | VersionCode | Notes |
+|---------|---------|-------------|-------|
+| Initial Release | 1.0.0 | +1 | First release |
+| Patch Release | 1.0.1 | +2 | Bug fixes only |
+| Feature Release | 1.1.0 | +3 | New features added |
+| Major Rewrite | 2.0.0 | +4 | Major architecture changes |
+
+### 🔄 Post-Release Steps
+
+1. **Update changelog** with new features/fixes
+2. **Tag the release** in version control (if using Git)
+3. **Notify users** via app store or social media
+4. **Monitor analytics** for any post-release issues
+5. **Plan next release** with updated version numbers
+
+### ⚠️ Common Issues
+
+- **"AAB not found"**: Ensure you're running the build script from the project root
+- **Permission errors**: Run the script with appropriate permissions
+- **Version conflicts**: Always increment versionCode by at least 1 for each new build
+
+### 📚 Resources
+
+- [Flutter Documentation](https://flutter.dev/docs)
+- [Google Play Console Guide](https://developer.android.com/studio/publish)
+- [Firebase Documentation](https://firebase.google.com/docs)
+
+---
+
+## 📌 Summary
+
+This project includes comprehensive build scripts that automate the Android App Bundle (AAB) creation process with version-aware renaming. The system ensures consistent versioning across both the Flutter build directory and a user folder for tracking, making releases more organized and professional.
+
+Follow the workflow:
+1. Update version in `pubspec.yaml`
+2. Run build script
+3. Verify files in both locations
+4. Upload to Play Console with correct versionCode/version
+5. Monitor and maintain
+
+This system saves time, reduces errors, and provides clear documentation for every release step.

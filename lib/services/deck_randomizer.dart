@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'package:guess_up/data/cooldown/cooldown_store.dart';
 import 'package:guess_up/models/category.dart';
 import 'package:guess_up/services/storage_service.dart';
 
@@ -21,7 +22,8 @@ class DeckRandomizer {
     if (selectedCategories.isEmpty) return [];
 
     // Cache key based on sorted selected category IDs
-    final cacheKey = (selectedCategories.map((c) => c.id).toList()..sort()).join(',');
+    final cacheKey = (selectedCategories.map((c) => c.id).toList()..sort())
+        .join(',');
     final cachedTimestamp = _cacheTimestamps[cacheKey];
     if (cachedTimestamp != null &&
         DateTime.now().difference(cachedTimestamp) < _cacheDuration) {
@@ -33,11 +35,14 @@ class DeckRandomizer {
 
     final Map<String, List<String>> categoryWordPools = {};
     int maxCategoryWordCount = 0;
+    final cooldownStore = CooldownStore();
 
     for (final category in selectedCategories) {
-      final cooldown = GameStorageService().getWordCooldown(category.id);
+      final cooldown = await cooldownStore.getDeckCooldown(category.id);
       final unplayed =
-          category.words.where((w) => !cooldown.contains(w)).toList();
+          category.words
+              .where((w) => !cooldown.contains(cooldownStore.normalizeWord(w)))
+              .toList();
       final wordsToUse = unplayed.isNotEmpty ? unplayed : category.words;
       if (wordsToUse.isNotEmpty) {
         final shuffled = List<String>.from(wordsToUse)..shuffle(_random);

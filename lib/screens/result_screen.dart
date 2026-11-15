@@ -5,6 +5,8 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'dart:async';
+import 'package:guess_up/data/cooldown/cooldown_store.dart';
 import 'package:guess_up/models/category.dart';
 import 'package:guess_up/models/team_match_state.dart';
 import 'package:guess_up/screens/game_screen.dart';
@@ -84,20 +86,12 @@ class _ResultScreenState extends State<ResultScreen> {
     });
 
     if (widget.selectedCategories != null && shownWords.isNotEmpty) {
+      final cooldownStore = CooldownStore();
       for (final cat in widget.selectedCategories!) {
         final relevantWords =
             shownWords.where((w) => cat.words.contains(w)).toList();
         if (relevantWords.isNotEmpty) {
-          final existing = GameStorageService().getWordCooldown(cat.id);
-          final updated = List<String>.from(existing)..addAll(relevantWords);
-          final maxCapacity = (cat.words.length * 0.65).ceil().clamp(
-            1,
-            cat.words.length,
-          );
-          if (updated.length > maxCapacity) {
-            updated.removeRange(0, updated.length - maxCapacity);
-          }
-          GameStorageService().saveWordCooldown(cat.id, updated);
+          unawaited(cooldownStore.appendSessionWords(cat.id, relevantWords));
         }
       }
     }

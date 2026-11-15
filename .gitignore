@@ -32,6 +32,8 @@ migrate_working_dir/
 .pub-cache/
 .pub/
 /build/
+android/build/
+android/app/build/
 
 # Symbolication related
 app.*.symbols
@@ -67,3 +69,5 @@ serviceAccountKey.json
 .runtimeconfig.json
 firebase-export*
 
+# Widget Preview related
+.widget_preview/
