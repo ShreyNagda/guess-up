@@ -4,11 +4,12 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:guess_up/constants/game_constants.dart';
-import 'package:guess_up/models/category.dart';
+import 'package:guess_up/data/cooldown/cooldown_store.dart';
+import 'package:guess_up/data/game/session_word_tracker.dart';
+import 'package:guess_up/domain/models/deck.dart';
 import 'package:guess_up/models/team_match_state.dart';
 import 'package:guess_up/screens/result_screen.dart';
 import 'package:guess_up/services/audio_service.dart';
-import 'package:guess_up/services/category_service.dart';
 import 'package:guess_up/services/deck_randomizer.dart';
 import 'package:guess_up/services/storage_service.dart';
 import 'package:guess_up/theme/app_theme.dart';
@@ -22,13 +23,13 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 
 class GameScreen extends StatefulWidget {
   final int time;
-  final List<Category> selectedCategories;
+  final List<Deck> selectedDecks;
   final TeamMatchState? teamMatchState;
 
   const GameScreen({
     super.key,
     required this.time,
-    required this.selectedCategories,
+    required this.selectedDecks,
     this.teamMatchState,
   });
 
@@ -62,7 +63,8 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   IconData? _feedbackIcon;
 
   // --- Services & Controllers ---
-  final CategoryService service = CategoryService();
+  final SessionWordTracker _sessionWordTracker = SessionWordTracker();
+  final CooldownStore _cooldownStore = CooldownStore();
   StreamSubscription<AccelerometerEvent>? _subscription;
   late TimerController gameTimerController;
   late ConfettiController _streakConfettiController;
@@ -70,6 +72,43 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   double lastZ = 0;
   int? _lastSecondBeeped;
   bool _isStartingCountdown = false;
+
+  // --- Start Gameplay Hint Overlay (3s fade) ---
+  bool _showStartHint = false;
+  double _startHintOpacity = 0.0;
+  Timer? _startHintTimer;
+
+  void _triggerStartHint() {
+    _startHintTimer?.cancel();
+    setState(() {
+      _showStartHint = true;
+      _startHintOpacity = 1.0;
+    });
+    _startHintTimer = Timer(const Duration(milliseconds: 3000), () {
+      if (mounted) {
+        setState(() {
+          _startHintOpacity = 0.0;
+        });
+        Future.delayed(const Duration(milliseconds: 500), () {
+          if (mounted) {
+            setState(() {
+              _showStartHint = false;
+            });
+          }
+        });
+      }
+    });
+  }
+
+  void _dismissStartHintImmediately() {
+    if (_showStartHint) {
+      _startHintTimer?.cancel();
+      setState(() {
+        _startHintOpacity = 0.0;
+        _showStartHint = false;
+      });
+    }
+  }
 
   // --- Auto-Orientation Alignment ---
   DeviceOrientation? _currentOrientation;
@@ -158,10 +197,12 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
 
   Future<void> _fetchInitialWords() async {
     List<String> shuffled = await DeckRandomizer.getShuffledWordsAsync(
-      widget.selectedCategories,
+      widget.selectedDecks,
+      sessionTracker: _sessionWordTracker,
+      cooldownStore: _cooldownStore,
     );
-    if (shuffled.isEmpty && widget.selectedCategories.isNotEmpty) {
-      shuffled = DeckRandomizer.getShuffledWords(widget.selectedCategories);
+    if (shuffled.isEmpty && widget.selectedDecks.isNotEmpty) {
+      shuffled = DeckRandomizer.getShuffledWords(widget.selectedDecks);
     }
     if (mounted) {
       setState(() {
@@ -281,6 +322,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
           isCountdownRunning = false;
           hasStartTimerEnded = true;
         });
+        _triggerStartHint();
         GameAudioEngine().heavyImpact();
         gameTimerController.start();
       }
@@ -328,6 +370,13 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     if (currentIndex < wordsList.length &&
         !scoreMap.containsKey(wordsList[currentIndex])) {
       scoreMap[wordsList[currentIndex]] = "Unanswered";
+      _sessionWordTracker.add(wordsList[currentIndex]);
+    }
+
+    // Step 41: On game end, append session words to cooldown, trim capacity, persist.
+    final playedWords = _sessionWordTracker.snapshot();
+    for (final deck in widget.selectedDecks) {
+      await _cooldownStore.appendSessionWords(deck.id, playedWords);
     }
 
     if (mounted) {
@@ -351,7 +400,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                 score: score,
                 time: widget.time,
                 scoreMap: scoreMap,
-                selectedCategories: widget.selectedCategories,
+                selectedDecks: widget.selectedDecks,
                 teamMatchState: widget.teamMatchState,
               ),
         ),
@@ -422,9 +471,11 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _processAnswer(String status) async {
+    _dismissStartHintImmediately();
     if (currentIndex >= wordsList.length || isGameFinished || !mounted) return;
     final currentWord = wordsList[currentIndex];
     scoreMap[currentWord] = status;
+    _sessionWordTracker.add(currentWord);
 
     int pointsDelta = 0;
     String feedback = "";
@@ -500,7 +551,9 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
 
   Future<void> _fetchMoreWords() async {
     final newWords = await DeckRandomizer.getShuffledWordsAsync(
-      widget.selectedCategories,
+      widget.selectedDecks,
+      sessionTracker: _sessionWordTracker,
+      cooldownStore: _cooldownStore,
     );
     final existing = wordsList.toSet();
     final uniqueNew = newWords.where((w) => !existing.contains(w)).toList();
@@ -517,6 +570,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     WakelockPlus.disable();
     _stopAccelerometerListener();
     _streakConfettiController.dispose();
+    _startHintTimer?.cancel();
     countdownTimer?.cancel();
     gameTimerController.dispose();
     GameAudioEngine().setGameActive(false);
@@ -774,6 +828,71 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                             isGamePaused: isGamePaused,
                             onPauseToggle: handleGamePauseToggle,
                             teamMatchState: widget.teamMatchState,
+                          ),
+                        ),
+                      ),
+
+                    // 3.5 Subtle Start Gameplay Hint Overlay (Fades out after 3 seconds)
+                    if (hasStartTimerEnded && _showStartHint)
+                      Positioned(
+                        top: 72,
+                        left: 20,
+                        right: 20,
+                        child: IgnorePointer(
+                          child: AnimatedOpacity(
+                            opacity: _startHintOpacity,
+                            duration: const Duration(milliseconds: 500),
+                            child: Center(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 8,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withAlpha(210),
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(
+                                    color: Colors.amberAccent.withAlpha(190),
+                                    width: 1.5,
+                                  ),
+                                  boxShadow: const [
+                                    BoxShadow(
+                                      color: Colors.black38,
+                                      blurRadius: 8,
+                                      offset: Offset(0, 3),
+                                    ),
+                                  ],
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      _isTapControl ? "👆" : "📱",
+                                      style: const TextStyle(fontSize: 16),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Flexible(
+                                      child: Text(
+                                        _isTapControl
+                                            ? (_isInvertedControls
+                                                ? "Tap Left: Correct 🟢  •  Tap Right: Pass 🔴"
+                                                : "Tap Right: Correct 🟢  •  Tap Left: Pass 🔴")
+                                            : (_isInvertedControls
+                                                ? "Tilt Up: Correct 🟢  •  Tilt Down: Pass 🔴"
+                                                : "Tilt Down: Correct 🟢  •  Tilt Up: Pass 🔴"),
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w900,
+                                          letterSpacing: 0.5,
+                                        ),
+                                        textAlign: TextAlign.center,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                       ),

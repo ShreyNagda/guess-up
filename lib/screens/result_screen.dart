@@ -7,7 +7,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'dart:async';
 import 'package:guess_up/data/cooldown/cooldown_store.dart';
-import 'package:guess_up/models/category.dart';
+import 'package:guess_up/domain/models/deck.dart';
 import 'package:guess_up/models/team_match_state.dart';
 import 'package:guess_up/screens/game_screen.dart';
 import 'package:guess_up/screens/home_screen.dart';
@@ -16,6 +16,7 @@ import 'package:guess_up/services/audio_service.dart';
 import 'package:guess_up/services/storage_service.dart';
 import 'package:guess_up/theme/app_theme.dart';
 import 'package:guess_up/widgets/ambient_background.dart';
+import 'package:guess_up/core/app_config.dart';
 import 'package:guess_up/widgets/scorecard_card.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -24,7 +25,7 @@ class ResultScreen extends StatefulWidget {
   final int score;
   final int time;
   final Map<String, String> scoreMap;
-  final List<Category>? selectedCategories;
+  final List<Deck>? selectedDecks;
   final TeamMatchState? teamMatchState;
 
   const ResultScreen({
@@ -32,7 +33,7 @@ class ResultScreen extends StatefulWidget {
     required this.score,
     required this.time,
     required this.scoreMap,
-    this.selectedCategories,
+    this.selectedDecks,
     this.teamMatchState,
   });
 
@@ -50,6 +51,7 @@ class _ResultScreenState extends State<ResultScreen> {
 
   @override
   void initState() {
+    debugPrint(widget.scoreMap.toString());
     super.initState();
     _setPortraitOrientation();
     _confettiController = ConfettiController(
@@ -85,13 +87,13 @@ class _ResultScreenState extends State<ResultScreen> {
       shownWords.add(key);
     });
 
-    if (widget.selectedCategories != null && shownWords.isNotEmpty) {
+    if (widget.selectedDecks != null && shownWords.isNotEmpty) {
       final cooldownStore = CooldownStore();
-      for (final cat in widget.selectedCategories!) {
+      for (final deck in widget.selectedDecks!) {
         final relevantWords =
-            shownWords.where((w) => cat.words.contains(w)).toList();
+            shownWords.where((w) => deck.words.contains(w)).toList();
         if (relevantWords.isNotEmpty) {
-          unawaited(cooldownStore.appendSessionWords(cat.id, relevantWords));
+          unawaited(cooldownStore.appendSessionWords(deck.id, relevantWords));
         }
       }
     }
@@ -128,7 +130,12 @@ class _ResultScreenState extends State<ResultScreen> {
   void _toggleWordStatus(String word) {
     HapticFeedback.selectionClick();
     final currentVal = _editableScoreMap[word];
-    final newVal = (currentVal == "Correct") ? "Pass" : "Correct";
+    final newVal =
+        (currentVal == "Unanswered")
+            ? "Correct"
+            : (currentVal == "Correct")
+            ? "Pass"
+            : "Unanswered";
 
     final scoreDiff = (newVal == "Correct") ? 1 : -1;
 
@@ -175,7 +182,8 @@ class _ResultScreenState extends State<ResultScreen> {
         await SharePlus.instance.share(
           ShareParams(
             files: [xFile],
-            text: '🎉 Scored $_currentScore pts in Bujho!',
+            text:
+                '🎉 Scored $_currentScore pts in Bujho!\n\nDownload now: ${AppConfig.defaultPlayStoreUrl}',
           ),
         );
       }
@@ -214,7 +222,7 @@ class _ResultScreenState extends State<ResultScreen> {
         builder:
             (_) => TeamWinnerScreen(
               teamState: teamState,
-              selectedCategories: widget.selectedCategories ?? [],
+              selectedDecks: widget.selectedDecks ?? [],
               time: widget.time,
               lastRoundScoreMap: _editableScoreMap,
               lastRoundScore: _currentScore,
@@ -236,7 +244,7 @@ class _ResultScreenState extends State<ResultScreen> {
             builder:
                 (_) => GameScreen(
                   time: widget.time,
-                  selectedCategories: widget.selectedCategories ?? [],
+                  selectedDecks: widget.selectedDecks ?? [],
                   teamMatchState: teamState,
                 ),
           ),
@@ -249,7 +257,7 @@ class _ResultScreenState extends State<ResultScreen> {
           builder:
               (_) => GameScreen(
                 time: widget.time,
-                selectedCategories: widget.selectedCategories ?? [],
+                selectedDecks: widget.selectedDecks ?? [],
                 teamMatchState: null,
               ),
         ),
@@ -760,6 +768,15 @@ class _ResultScreenState extends State<ResultScreen> {
                           widget.teamMatchState?.teamMagentaScore ?? 0,
                       soloScore: _currentScore,
                       scoreMap: _editableScoreMap,
+                      deckName:
+                          widget.selectedDecks?.isNotEmpty == true
+                              ? widget.selectedDecks!.first.name
+                              : 'Corporate Chaos',
+                      gameModeText:
+                          widget.teamMatchState != null
+                              ? 'Team Battle • ${widget.time}s'
+                              : 'Solo • ${widget.time}s',
+                      isDark: isDark,
                     ),
                   ),
                 ),
@@ -800,7 +817,7 @@ class _ResultScreenState extends State<ResultScreen> {
                                 color: (isDark
                                         ? Colors.amber
                                         : theme.colorScheme.primary)
-                                    .withAlpha(35),
+                                    .withAlpha(isDark ? 35 : 12),
                                 blurRadius: 18,
                                 spreadRadius: 2,
                               ),
@@ -811,79 +828,71 @@ class _ResultScreenState extends State<ResultScreen> {
                             children: [
                               // Top row: title & star rating
                               Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
+                                mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  Row(
-                                    children: [
-                                      const Icon(
-                                        CupertinoIcons.flame_fill,
-                                        color: Colors.amber,
-                                        size: 16,
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Text(
-                                        "SOLO SCORECARD",
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.w900,
-                                          fontSize: 12,
-                                          letterSpacing: 1.5,
-                                          color:
-                                              isDark
-                                                  ? Colors.amber
-                                                  : theme.colorScheme.primary,
-                                        ),
-                                      ),
-                                    ],
+                                  const Icon(
+                                    CupertinoIcons.flame_fill,
+                                    color: Colors.amber,
+                                    size: 16,
                                   ),
-                                  Row(
-                                    children: List.generate(3, (index) {
-                                      int stars =
-                                          _currentScore >= 12
-                                              ? 3
-                                              : (_currentScore >= 6
-                                                  ? 2
-                                                  : (_currentScore >= 1
-                                                      ? 1
-                                                      : 0));
-                                      final isEarned = index < stars;
-                                      return TweenAnimationBuilder<double>(
-                                        tween: Tween(
-                                          begin: 0.0,
-                                          end: isEarned ? 1.0 : 0.4,
-                                        ),
-                                        duration: Duration(
-                                          milliseconds: 300 + (index * 150),
-                                        ),
-                                        curve: Curves.elasticOut,
-                                        builder: (context, scale, child) {
-                                          return Transform.scale(
-                                            scale: scale,
-                                            child: Padding(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    horizontal: 1.5,
-                                                  ),
-                                              child: Icon(
-                                                CupertinoIcons.star_fill,
-                                                size: 16,
-                                                color:
-                                                    isEarned
-                                                        ? Colors.amber
-                                                        : Colors.white24,
-                                              ),
-                                            ),
-                                          );
-                                        },
-                                      );
-                                    }),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    "SOLO SCORECARD",
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w900,
+                                      fontSize: 12,
+                                      letterSpacing: 1.5,
+                                      color:
+                                          isDark
+                                              ? Colors.amber
+                                              : theme.colorScheme.primary,
+                                    ),
                                   ),
                                 ],
+                              ),
+                              Row(
+                                children: List.generate(3, (index) {
+                                  int stars =
+                                      _currentScore >= 12
+                                          ? 3
+                                          : (_currentScore >= 6
+                                              ? 2
+                                              : (_currentScore >= 1 ? 1 : 0));
+                                  final isEarned = index < stars;
+                                  return TweenAnimationBuilder<double>(
+                                    tween: Tween(
+                                      begin: 0.0,
+                                      end: isEarned ? 1.0 : 0.4,
+                                    ),
+                                    duration: Duration(
+                                      milliseconds: 300 + (index * 150),
+                                    ),
+                                    curve: Curves.elasticOut,
+                                    builder: (context, scale, child) {
+                                      return Transform.scale(
+                                        scale: scale,
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 1.5,
+                                          ),
+                                          child: Icon(
+                                            CupertinoIcons.star_fill,
+                                            size: 16,
+                                            color:
+                                                isEarned
+                                                    ? Colors.amber
+                                                    : Colors.white24,
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                  );
+                                }),
                               ),
                               const SizedBox(height: 8),
 
                               // HERO HIGHLIGHT: Big solo score number!
-                              Row(
+                              Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 crossAxisAlignment: CrossAxisAlignment.baseline,
                                 textBaseline: TextBaseline.alphabetic,
@@ -891,8 +900,8 @@ class _ResultScreenState extends State<ResultScreen> {
                                   Text(
                                     "$_currentScore",
                                     style: TextStyle(
-                                      fontSize: 54,
-                                      fontWeight: FontWeight.w900,
+                                      fontSize: 72,
+                                      fontWeight: FontWeight.w700,
                                       letterSpacing: -1.0,
                                       color:
                                           isDark
@@ -917,45 +926,6 @@ class _ResultScreenState extends State<ResultScreen> {
                                 ],
                               ),
                               const SizedBox(height: 4),
-
-                              // Dynamic Rank Tagline Badge
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 3,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: (isDark
-                                          ? Colors.amber
-                                          : theme.colorScheme.primary)
-                                      .withAlpha(30),
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(
-                                    color: (isDark
-                                            ? Colors.amber
-                                            : theme.colorScheme.primary)
-                                        .withAlpha(100),
-                                  ),
-                                ),
-                                child: Text(
-                                  _currentScore >= 20
-                                      ? "🔥 CHARADES MASTER"
-                                      : (_currentScore >= 12
-                                          ? "⚡ PARTY STARTER"
-                                          : (_currentScore >= 6
-                                              ? "👏 SOLID GUESSER"
-                                              : "☕ WARMUP MODE")),
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w900,
-                                    letterSpacing: 1.0,
-                                    color:
-                                        isDark
-                                            ? Colors.amber
-                                            : theme.colorScheme.primary,
-                                  ),
-                                ),
-                              ),
                               const SizedBox(height: 10),
 
                               // Quick Stat Chips: Correct, Passed, Accuracy
@@ -1339,458 +1309,222 @@ class _ResultScreenState extends State<ResultScreen> {
                       ],
 
                       const SizedBox(height: 12),
-                      Expanded(
-                        child: Container(
-                          width: double.infinity,
-                          decoration: BoxDecoration(
-                            color: theme.cardColor.withAlpha(
-                              isDark ? 100 : 200,
-                            ),
-                            borderRadius: BorderRadius.circular(22),
-                            border: Border.all(
-                              color: theme.dividerColor.withAlpha(50),
-                              width: 1.5,
-                            ),
-                          ),
-                          padding: const EdgeInsets.all(14),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Padding(
-                                    padding: const EdgeInsets.only(
-                                      left: 4.0,
-                                      bottom: 10.0,
-                                    ),
-                                    child: Text(
-                                      "SCORECARD BREAKDOWN (${displayedWords.length})",
-                                      style: theme.textTheme.labelSmall
-                                          ?.copyWith(
-                                            fontWeight: FontWeight.w900,
-                                            letterSpacing: 1.6,
-                                            fontSize: 11,
-                                            color: theme.hintColor,
-                                          ),
-                                    ),
-                                  ),
-                                  Padding(
-                                    padding: const EdgeInsets.only(
-                                      right: 4.0,
-                                      bottom: 10.0,
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(
-                                          CupertinoIcons.arrow_2_circlepath,
-                                          size: 11,
-                                          color: (isDark
-                                                  ? Colors.amber
-                                                  : theme.colorScheme.primary)
-                                              .withAlpha(180),
-                                        ),
-                                        const SizedBox(width: 4),
-                                        Text(
-                                          "Tap to flip result",
-                                          style: TextStyle(
-                                            fontWeight: FontWeight.w700,
-                                            fontSize: 11,
-                                            color: (isDark
-                                                    ? Colors.amber
-                                                    : theme.colorScheme.primary)
-                                                .withAlpha(180),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              Expanded(
-                                child:
-                                    displayedWords.isEmpty
-                                        ? const Center(
-                                          child: Text(
-                                            "No words answered",
-                                            style: TextStyle(
-                                              fontWeight: FontWeight.bold,
-                                              fontSize: 16,
-                                            ),
-                                          ),
-                                        )
-                                        : ListView.separated(
-                                          physics:
-                                              const BouncingScrollPhysics(),
-                                          itemCount: displayedWords.length,
-                                          separatorBuilder:
-                                              (context, index) =>
-                                                  const SizedBox(height: 10),
-                                          itemBuilder: (context, index) {
-                                            final entry = displayedWords[index];
-                                            final word = entry.key;
-                                            final isCorrect =
-                                                entry.value == "Correct";
-                                            final isPass =
-                                                entry.value == "Pass";
-                                            final isUnanswered =
-                                                !isCorrect && !isPass;
-
-                                            final Color itemBgColor;
-                                            final Color itemBorderColor;
-                                            final Color pillBgColor;
-                                            final Color pillTextColor;
-                                            final IconData pillIcon;
-                                            final String pillText;
-                                            final Color wordTextColor;
-
-                                            if (isCorrect) {
-                                              itemBgColor =
-                                                  isDark
-                                                      ? Colors.green.withAlpha(
-                                                        45,
-                                                      )
-                                                      : Colors.green.shade50;
-                                              itemBorderColor =
-                                                  isDark
-                                                      ? Colors.greenAccent
-                                                          .withAlpha(160)
-                                                      : Colors.green.shade600;
-                                              pillBgColor = Colors.green;
-                                              pillTextColor = Colors.white;
-                                              pillIcon =
-                                                  CupertinoIcons.checkmark_alt;
-                                              pillText = "+1";
-                                              wordTextColor =
-                                                  isDark
-                                                      ? Colors.white
-                                                      : Colors.black87;
-                                            } else if (isPass) {
-                                              itemBgColor =
-                                                  isDark
-                                                      ? Colors.red.withAlpha(45)
-                                                      : Colors.red.shade50;
-                                              itemBorderColor =
-                                                  isDark
-                                                      ? Colors.redAccent
-                                                          .withAlpha(160)
-                                                      : Colors.red.shade600;
-                                              pillBgColor = Colors.redAccent;
-                                              pillTextColor = Colors.white;
-                                              pillIcon =
-                                                  CupertinoIcons
-                                                      .arrow_right_to_line;
-                                              pillText = "PASS";
-                                              wordTextColor =
-                                                  isDark
-                                                      ? Colors.white
-                                                      : Colors.black87;
-                                            } else {
-                                              // Greyed out / Not answered
-                                              itemBgColor =
-                                                  isDark
-                                                      ? Colors.white.withAlpha(
-                                                        8,
-                                                      )
-                                                      : Colors.black.withAlpha(
-                                                        5,
-                                                      );
-                                              itemBorderColor =
-                                                  isDark
-                                                      ? Colors.white24
-                                                      : Colors.black12;
-                                              pillBgColor =
-                                                  isDark
-                                                      ? Colors.white.withAlpha(
-                                                        25,
-                                                      )
-                                                      : Colors.black.withAlpha(
-                                                        20,
-                                                      );
-                                              pillTextColor =
-                                                  isDark
-                                                      ? Colors.white54
-                                                      : Colors.black45;
-                                              pillIcon = CupertinoIcons.clock;
-                                              pillText = "NOT ANSWERED";
-                                              wordTextColor =
-                                                  isDark
-                                                      ? Colors.white38
-                                                      : Colors.black38;
-                                            }
-
-                                            return GestureDetector(
-                                              onTap:
-                                                  () => _toggleWordStatus(word),
-                                              child: AnimatedContainer(
-                                                duration: const Duration(
-                                                  milliseconds: 200,
-                                                ),
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                      horizontal: 14,
-                                                      vertical: 10,
-                                                    ),
-                                                decoration: BoxDecoration(
-                                                  color: itemBgColor,
-                                                  borderRadius:
-                                                      BorderRadius.circular(14),
-                                                  border: Border.all(
-                                                    color: itemBorderColor,
-                                                    width: 1.5,
-                                                  ),
-                                                ),
-                                                child: Row(
-                                                  children: [
-                                                    // Status Pill
-                                                    Container(
-                                                      padding:
-                                                          const EdgeInsets.symmetric(
-                                                            horizontal: 8,
-                                                            vertical: 3,
-                                                          ),
-                                                      decoration: BoxDecoration(
-                                                        color: pillBgColor,
-                                                        borderRadius:
-                                                            BorderRadius.circular(
-                                                              8,
-                                                            ),
-                                                      ),
-                                                      child: Row(
-                                                        mainAxisSize:
-                                                            MainAxisSize.min,
-                                                        children: [
-                                                          Icon(
-                                                            pillIcon,
-                                                            size: 11,
-                                                            color:
-                                                                pillTextColor,
-                                                          ),
-                                                          const SizedBox(
-                                                            width: 4,
-                                                          ),
-                                                          Text(
-                                                            pillText,
-                                                            style: TextStyle(
-                                                              fontWeight:
-                                                                  FontWeight
-                                                                      .w900,
-                                                              fontSize: 10,
-                                                              color:
-                                                                  pillTextColor,
-                                                              letterSpacing:
-                                                                  0.5,
-                                                            ),
-                                                          ),
-                                                        ],
-                                                      ),
-                                                    ),
-                                                    const SizedBox(width: 12),
-                                                    Expanded(
-                                                      child: Text(
-                                                        word,
-                                                        maxLines: 1,
-                                                        overflow:
-                                                            TextOverflow
-                                                                .ellipsis,
-                                                        style: TextStyle(
-                                                          fontWeight:
-                                                              isUnanswered
-                                                                  ? FontWeight
-                                                                      .w700
-                                                                  : FontWeight
-                                                                      .w900,
-                                                          fontSize: 15,
-                                                          letterSpacing: 0.3,
-                                                          color: wordTextColor,
-                                                        ),
-                                                      ),
-                                                    ),
-                                                    Icon(
-                                                      Icons.swap_horiz_rounded,
-                                                      size: 18,
-                                                      color:
-                                                          isDark
-                                                              ? Colors.white38
-                                                              : Colors.black26,
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                            );
-                                          },
-                                        ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-
+                      _buildBreakdownCard(isDark, theme, displayedWords),
                       const SizedBox(height: 12),
 
                       // ==========================================
                       // 3. BOTTOM PART: Action Buttons & Controls
                       // ==========================================
 
-                      // Solo mode: Share Scorecard Button
-                      if (teamState == null) ...[
-                        SizedBox(
-                          width: double.infinity,
-                          height: 52,
-                          child: ElevatedButton.icon(
-                            onPressed:
-                                _isSharing ? null : _handleShareScorecard,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF6C5CE7),
-                              foregroundColor: Colors.white,
-                              elevation: 3,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(16),
-                              ),
+                      // PRIMARY BUTTON: PASS PHONE / PLAY AGAIN / ANNOUNCE WINNER (FULL WIDTH DOMINANT)
+                      SizedBox(
+                        width: double.infinity,
+                        height: 54,
+                        child: ElevatedButton.icon(
+                          onPressed: _handleNextAction,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor:
+                                isTeamMatchComplete && teamState != null
+                                    ? (teamState.isTie
+                                        ? Colors.deepOrangeAccent
+                                        : (teamState.winningTeam ==
+                                                TeamColor.cyan
+                                            ? AppTheme.teamAColor
+                                            : AppTheme.teamBColor))
+                                    : (teamState != null &&
+                                            !teamState.isMatchFinished
+                                        ? teamState.currentTeamColor
+                                        : (isDark
+                                            ? Colors.amber
+                                            : theme.colorScheme.primary)),
+                            foregroundColor:
+                                isTeamMatchComplete && teamState != null
+                                    ? (teamState.isTie
+                                        ? Colors.white
+                                        : Colors.black87)
+                                    : (teamState != null &&
+                                            !teamState.isMatchFinished
+                                        ? Colors.white
+                                        : (isDark
+                                            ? Colors.black
+                                            : Colors.white)),
+                            elevation: 3,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
                             ),
-                            icon:
-                                _isSharing
-                                    ? const SizedBox(
-                                      width: 20,
-                                      height: 20,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: Colors.white,
-                                      ),
-                                    )
-                                    : const Icon(
-                                      CupertinoIcons.share,
-                                      size: 20,
-                                    ),
-                            label: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                _isSharing
-                                    ? "GENERATING CARD..."
-                                    : "SHARE SCORECARD",
-                                maxLines: 1,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w900,
-                                  fontSize: 15,
-                                  letterSpacing: 0.8,
-                                ),
+                          ),
+                          icon: Icon(
+                            isTeamMatchComplete
+                                ? CupertinoIcons.star_fill
+                                : (teamState != null &&
+                                        !teamState.isMatchFinished
+                                    ? CupertinoIcons.device_phone_portrait
+                                    : CupertinoIcons.repeat),
+                            size: 22,
+                          ),
+                          label: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              isTeamMatchComplete
+                                  ? "ANNOUNCE WINNER"
+                                  : (teamState != null &&
+                                          !teamState.isMatchFinished
+                                      ? "PASS PHONE"
+                                      : "PLAY AGAIN"),
+                              maxLines: 1,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w900,
+                                fontSize: 16,
+                                letterSpacing: 1.1,
                               ),
                             ),
                           ),
                         ),
-                        const SizedBox(height: 12),
-                      ],
+                      ),
 
-                      Row(
-                        children: [
-                          // PRIMARY BUTTON: PASS PHONE / PLAY AGAIN / ANNOUNCE WINNER
-                          Expanded(
-                            child: SizedBox(
-                              height: 54,
-                              child: ElevatedButton.icon(
-                                onPressed: _handleNextAction,
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor:
-                                      isTeamMatchComplete && teamState != null
-                                          ? (teamState.isTie
-                                              ? Colors.deepOrangeAccent
-                                              : (teamState.winningTeam ==
-                                                      TeamColor.cyan
-                                                  ? AppTheme.teamAColor
-                                                  : AppTheme.teamBColor))
-                                          : (teamState != null &&
-                                                  !teamState.isMatchFinished
-                                              ? teamState.currentTeamColor
-                                              : (isDark
-                                                  ? Colors.amber
-                                                  : theme.colorScheme.primary)),
-                                  foregroundColor:
-                                      isTeamMatchComplete && teamState != null
-                                          ? (teamState.isTie
-                                              ? Colors.white
-                                              : Colors.black87)
-                                          : (teamState != null &&
-                                                  !teamState.isMatchFinished
-                                              ? Colors.white
-                                              : (isDark
-                                                  ? Colors.black
-                                                  : Colors.white)),
-                                  elevation:
-                                      teamState != null &&
-                                              !teamState.isMatchFinished
-                                          ? 4
-                                          : 2,
-                                  shadowColor:
-                                      teamState != null &&
-                                              !teamState.isMatchFinished
-                                          ? teamState.currentTeamColor
-                                              .withAlpha(150)
-                                          : null,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(16),
+                      const SizedBox(height: 10),
+
+                      // SECONDARY ACTIONS: Balanced side-by-side buttons
+                      if (teamState == null)
+                        Row(
+                          children: [
+                            // Share Scorecard Button
+                            Expanded(
+                              child: SizedBox(
+                                height: 48,
+                                child: OutlinedButton.icon(
+                                  onPressed:
+                                      _isSharing ? null : _handleShareScorecard,
+                                  style: OutlinedButton.styleFrom(
+                                    backgroundColor: const Color(
+                                      0xFF6C5CE7,
+                                    ).withAlpha(isDark ? 36 : 22),
+                                    side: BorderSide(
+                                      color: const Color(
+                                        0xFF6C5CE7,
+                                      ).withAlpha(isDark ? 200 : 180),
+                                      width: 1.5,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
                                   ),
-                                ),
-                                icon: Icon(
-                                  isTeamMatchComplete
-                                      ? CupertinoIcons.star_fill
-                                      : (teamState != null &&
-                                              !teamState.isMatchFinished
-                                          ? CupertinoIcons.device_phone_portrait
-                                          : CupertinoIcons.repeat),
-                                  size: 22,
-                                ),
-                                label: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: Text(
-                                    isTeamMatchComplete
-                                        ? "ANNOUNCE WINNER"
-                                        : (teamState != null &&
-                                                !teamState.isMatchFinished
-                                            ? "PASS PHONE"
-                                            : "PLAY AGAIN"),
-                                    maxLines: 1,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w900,
-                                      fontSize: 15,
-                                      letterSpacing: 1.1,
+                                  icon:
+                                      _isSharing
+                                          ? const SizedBox(
+                                            width: 16,
+                                            height: 16,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              color: Color(0xFF6C5CE7),
+                                            ),
+                                          )
+                                          : const Icon(
+                                            CupertinoIcons.share,
+                                            size: 17,
+                                            color: Color(0xFF9D8DF1),
+                                          ),
+                                  label: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      _isSharing
+                                          ? "CREATING..."
+                                          : "SHARE SCORECARD",
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w900,
+                                        fontSize: 12.5,
+                                        letterSpacing: 0.6,
+                                        color:
+                                            isDark
+                                                ? const Color(0xFFC7BFFB)
+                                                : const Color(0xFF5A4BD8),
+                                      ),
                                     ),
                                   ),
                                 ),
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 12),
-                          // SECONDARY BUTTON: HOME BUTTON
-                          SizedBox(
-                            height: 54,
-                            width: 54,
-                            child: OutlinedButton(
-                              onPressed: _handleHomePressed,
-                              style: OutlinedButton.styleFrom(
-                                padding: EdgeInsets.zero,
-                                backgroundColor:
-                                    isDark
-                                        ? Colors.white.withAlpha(12)
-                                        : Colors.black.withAlpha(8),
-                                side: BorderSide(
-                                  color: theme.dividerColor.withAlpha(60),
-                                  width: 1.5,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(16),
+                            const SizedBox(width: 10),
+                            // Home Button
+                            Expanded(
+                              child: SizedBox(
+                                height: 48,
+                                child: OutlinedButton.icon(
+                                  onPressed: _handleHomePressed,
+                                  style: OutlinedButton.styleFrom(
+                                    backgroundColor:
+                                        isDark
+                                            ? Colors.white.withAlpha(12)
+                                            : Colors.black.withAlpha(8),
+                                    side: BorderSide(
+                                      color: theme.dividerColor.withAlpha(70),
+                                      width: 1.5,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                  ),
+                                  icon: Icon(
+                                    CupertinoIcons.house_fill,
+                                    size: 18,
+                                    color:
+                                        isDark
+                                            ? Colors.white70
+                                            : Colors.black54,
+                                  ),
+                                  label: Text(
+                                    "HOME",
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w900,
+                                      fontSize: 13,
+                                      letterSpacing: 0.8,
+                                      color:
+                                          isDark
+                                              ? Colors.white70
+                                              : Colors.black54,
+                                    ),
+                                  ),
                                 ),
                               ),
-                              child: Icon(
-                                CupertinoIcons.house_fill,
-                                size: 22,
+                            ),
+                          ],
+                        )
+                      else
+                        // Team Mode: Home button below dominant team button
+                        SizedBox(
+                          width: double.infinity,
+                          height: 48,
+                          child: OutlinedButton.icon(
+                            onPressed: _handleHomePressed,
+                            style: OutlinedButton.styleFrom(
+                              backgroundColor:
+                                  isDark
+                                      ? Colors.white.withAlpha(12)
+                                      : Colors.black.withAlpha(8),
+                              side: BorderSide(
+                                color: theme.dividerColor.withAlpha(70),
+                                width: 1.5,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                            icon: Icon(
+                              CupertinoIcons.house_fill,
+                              size: 18,
+                              color: isDark ? Colors.white70 : Colors.black54,
+                            ),
+                            label: Text(
+                              "HOME",
+                              style: TextStyle(
+                                fontWeight: FontWeight.w900,
+                                fontSize: 13,
+                                letterSpacing: 0.8,
                                 color: isDark ? Colors.white70 : Colors.black54,
                               ),
                             ),
                           ),
-                        ],
-                      ),
+                        ),
                     ],
                   ),
                 ),
@@ -1809,6 +1543,241 @@ class _ResultScreenState extends State<ResultScreen> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBreakdownCard(
+    bool isDark,
+    ThemeData theme,
+    List<MapEntry<String, String>> displayedWords,
+  ) {
+    // Option A: The "Flex-Fill"
+    // Card stretches to fill all available space between top score card and bottom buttons.
+    // Words are anchored at the top of the list area with matching arcade border & glow.
+    return Expanded(
+      child: Container(
+        width: double.infinity,
+        decoration: BoxDecoration(
+          color: theme.cardColor.withAlpha(isDark ? 200 : 235),
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(
+            color: (isDark ? Colors.amber : theme.colorScheme.primary)
+                .withAlpha(isDark ? 90 : 80),
+            width: 2.0,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: (isDark ? Colors.amber : theme.colorScheme.primary)
+                  .withAlpha(isDark ? 20 : 8),
+              blurRadius: 16,
+              spreadRadius: 1,
+            ),
+          ],
+        ),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildBreakdownHeader(isDark, theme, displayedWords.length),
+            const SizedBox(height: 10),
+            Expanded(
+              child:
+                  displayedWords.isEmpty
+                      ? Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              CupertinoIcons.flag_slash,
+                              size: 34,
+                              color: theme.hintColor.withAlpha(160),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              "ROUND QUIT EARLY",
+                              style: TextStyle(
+                                fontWeight: FontWeight.w900,
+                                fontSize: 13,
+                                letterSpacing: 1.1,
+                                color: isDark ? Colors.white70 : Colors.black87,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              "No words were answered in this session.",
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: theme.hintColor,
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                      : ListView.separated(
+                        physics: const BouncingScrollPhysics(),
+                        itemCount: displayedWords.length,
+                        separatorBuilder:
+                            (context, index) => const SizedBox(height: 10),
+                        itemBuilder:
+                            (context, index) => _buildBreakdownWordItem(
+                              displayedWords[index],
+                              isDark,
+                            ),
+                      ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBreakdownHeader(bool isDark, ThemeData theme, int count) {
+    final accentColor = isDark ? Colors.amber : theme.colorScheme.primary;
+
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(left: 4.0, bottom: 2.0),
+          child: Text(
+            "SCORECARD BREAKDOWN ($count)",
+            style: theme.textTheme.labelSmall?.copyWith(
+              fontWeight: FontWeight.w900,
+              letterSpacing: 1.6,
+              fontSize: 11,
+              color: accentColor,
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(right: 4.0, bottom: 2.0),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.swap_horiz_rounded,
+                size: 14,
+                color: accentColor.withAlpha(200),
+              ),
+              const SizedBox(width: 4),
+              Text(
+                "Tap row to toggle",
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 11,
+                  color: accentColor.withAlpha(200),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildBreakdownWordItem(MapEntry<String, String> entry, bool isDark) {
+    final word = entry.key;
+    final isCorrect = entry.value == "Correct";
+    final isPass = entry.value == "Pass";
+    final isUnanswered = !isCorrect && !isPass;
+
+    final Color itemBgColor;
+    final Color itemBorderColor;
+    final Color pillBgColor;
+    final Color pillTextColor;
+    final IconData pillIcon;
+    final String pillText;
+    final Color wordTextColor;
+
+    if (isCorrect) {
+      itemBgColor = isDark ? Colors.green.withAlpha(45) : Colors.green.shade50;
+      itemBorderColor =
+          isDark ? Colors.greenAccent.withAlpha(160) : Colors.green.shade600;
+      pillBgColor = Colors.green;
+      pillTextColor = Colors.white;
+      pillIcon = CupertinoIcons.checkmark_alt;
+      pillText = "+1";
+      wordTextColor = isDark ? Colors.white : Colors.black87;
+    } else if (isPass) {
+      itemBgColor = isDark ? Colors.red.withAlpha(45) : Colors.red.shade50;
+      itemBorderColor =
+          isDark ? Colors.redAccent.withAlpha(160) : Colors.red.shade600;
+      pillBgColor = Colors.redAccent;
+      pillTextColor = Colors.white;
+      pillIcon = CupertinoIcons.arrow_right_to_line;
+      pillText = "PASS";
+      wordTextColor = isDark ? Colors.white : Colors.black87;
+    } else {
+      // Greyed out / Not answered - high contrast in both themes
+      itemBgColor =
+          isDark ? Colors.white.withAlpha(8) : Colors.black.withAlpha(5);
+      itemBorderColor = isDark ? Colors.white24 : Colors.black12;
+      pillBgColor =
+          isDark ? Colors.white.withAlpha(25) : Colors.black.withAlpha(20);
+      pillTextColor = isDark ? Colors.white54 : const Color(0xFF424242);
+      pillIcon = CupertinoIcons.clock;
+      pillText = "NOT ANSWERED";
+      wordTextColor = isDark ? Colors.white38 : const Color(0xFF616161);
+    }
+
+    return GestureDetector(
+      onTap: () => _toggleWordStatus(word),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: itemBgColor,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: itemBorderColor, width: 1.5),
+        ),
+        child: Row(
+          children: [
+            // Status Pill
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: pillBgColor,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(pillIcon, size: 11, color: pillTextColor),
+                  const SizedBox(width: 4),
+                  Text(
+                    pillText,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w900,
+                      fontSize: 10,
+                      color: pillTextColor,
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                word,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontWeight: isUnanswered ? FontWeight.w700 : FontWeight.w900,
+                  fontSize: 15,
+                  letterSpacing: 0.3,
+                  color: wordTextColor,
+                ),
+              ),
+            ),
+            Icon(
+              Icons.swap_horiz_rounded,
+              size: 18,
+              color: isDark ? Colors.white38 : Colors.black26,
+            ),
+          ],
         ),
       ),
     );

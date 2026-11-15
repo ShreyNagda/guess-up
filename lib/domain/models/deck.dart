@@ -1,3 +1,5 @@
+import 'package:flutter/material.dart';
+
 enum GradientType { linear, radial }
 
 class DeckGradient {
@@ -33,6 +35,54 @@ class DeckGradient {
       }
     }
   }
+
+  List<Color> get flutterColors => colors.map((c) => Color(c)).toList();
+
+  Alignment get beginAlignment => _parseAlignment(begin, defaultAlignment: Alignment.topLeft);
+  Alignment get endAlignment => _parseAlignment(end, defaultAlignment: Alignment.bottomRight);
+
+  static Alignment _parseAlignment(String value, {required Alignment defaultAlignment}) {
+    switch (value) {
+      case 'topLeft':
+        return Alignment.topLeft;
+      case 'topCenter':
+        return Alignment.topCenter;
+      case 'topRight':
+        return Alignment.topRight;
+      case 'centerLeft':
+        return Alignment.centerLeft;
+      case 'center':
+        return Alignment.center;
+      case 'centerRight':
+        return Alignment.centerRight;
+      case 'bottomLeft':
+        return Alignment.bottomLeft;
+      case 'bottomCenter':
+        return Alignment.bottomCenter;
+      case 'bottomRight':
+        return Alignment.bottomRight;
+      default:
+        debugPrint('[DeckGradient] Unknown alignment "$value", falling back to $defaultAlignment');
+        return defaultAlignment;
+    }
+  }
+
+  Gradient toFlutterGradient() {
+    if (type == GradientType.radial) {
+      return RadialGradient(
+        colors: flutterColors,
+        stops: stops,
+        center: beginAlignment,
+        radius: 0.85,
+      );
+    }
+    return LinearGradient(
+      colors: flutterColors,
+      stops: stops,
+      begin: beginAlignment,
+      end: endAlignment,
+    );
+  }
 }
 
 class Deck {
@@ -52,6 +102,23 @@ class Deck {
   final DateTime? lastSyncedAt;
 
   int get wordsCount => words.length;
+
+  /// Backward-compatibility aliases
+  String get title => name;
+  Color get primaryColor => Color(gradient.colors.first);
+  Color get secondaryColor => Color(gradient.colors.last);
+  Color get themeColor => primaryColor;
+  Color get gradientEndColor => secondaryColor;
+  List<Color> get gradientColors => gradient.flutterColors;
+  bool get isCustom => id.startsWith('custom');
+  String get mainColorHex {
+    final hex = gradient.colors.first.toRadixString(16).padLeft(8, '0').toUpperCase();
+    return '#${hex.substring(2)}';
+  }
+  String get gradientEndColorHex {
+    final hex = gradient.colors.last.toRadixString(16).padLeft(8, '0').toUpperCase();
+    return '#${hex.substring(2)}';
+  }
 
   const Deck({
     required this.id,
@@ -105,6 +172,10 @@ class Deck {
         .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
         .replaceAll(RegExp(r'^-+|-+$'), '');
   }
+
+  static String generateSlug(String name) => slugify(name);
+
+  static bool isValidSlug(String slug) => deckIdPattern.hasMatch(slug);
 
   static void validateDeckId(String id) {
     if (!deckIdPattern.hasMatch(id)) {

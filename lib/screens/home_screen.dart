@@ -3,22 +3,28 @@ import 'dart:math';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:guess_up/models/category.dart';
+import 'package:guess_up/data/local/hive/deck_hive.dart';
+import 'package:guess_up/data/local/hive/hive_boxes.dart';
+import 'package:guess_up/data/mappers/deck_mappers.dart';
+import 'package:guess_up/domain/models/deck.dart';
 import 'package:guess_up/models/team_match_state.dart';
 import 'package:guess_up/screens/create_custom_deck_screen.dart';
 import 'package:guess_up/screens/game_screen.dart';
 import 'package:guess_up/screens/onboarding_screen.dart';
-import 'package:guess_up/services/category_service.dart';
+import 'package:guess_up/services/app_update_service.dart';
 import 'package:guess_up/services/audio_service.dart';
 import 'package:guess_up/services/deck_randomizer.dart';
 import 'package:guess_up/services/storage_service.dart';
 import 'package:guess_up/theme/app_theme.dart';
 import 'package:guess_up/widgets/ambient_background.dart';
+import 'package:guess_up/widgets/app_update_dialog.dart';
 import 'package:guess_up/widgets/custom_page_route.dart';
 import 'package:guess_up/widgets/bouncy_game_button.dart';
 import 'package:guess_up/widgets/quick_settings_modal.dart';
 import 'package:guess_up/widgets/team_customization_modal.dart';
-import 'package:guess_up/widgets/trending_deck_modal.dart';
+import 'package:hive_flutter/hive_flutter.dart';
+
+enum DeckSortFilter { all, trending, favorites, alphabetical }
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -28,34 +34,73 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  final CategoryService _categoryService = CategoryService();
   final GameStorageService _storageService = GameStorageService();
   final GameAudioEngine _audioEngine = GameAudioEngine();
 
-  List<Category> _decks = [];
+  List<Deck> _decks = [];
   Set<String> _selectedDeckIds = {};
   bool _isLoading = true;
-  StreamSubscription<List<Category>>? _decksSubscription;
+  StreamSubscription<BoxEvent>? _decksSubscription;
+  Box<DeckHive>? _decksBox;
+
+  // Sorting & Favorites States
+  DeckSortFilter _activeFilter = DeckSortFilter.all;
+  Set<String> _favoriteDeckIds = <String>{};
 
   // HUD Config States
   late bool _isTeamMode;
   late int _gameDuration;
   late int _teamRounds;
 
-  String _searchQuery = '';
-  final TextEditingController _searchController = TextEditingController();
-
   final List<int> _timeOptions = [30, 60, 90, 120];
   final List<int> _roundOptions = [1, 2, 3, 4, 5];
 
-  List<Category> get _filteredDecks {
-    if (_searchQuery.trim().isEmpty) return _decks;
-    final q = _searchQuery.trim().toLowerCase();
-    return _decks.where((deck) {
-      final nameMatch = deck.name.toLowerCase().contains(q);
-      final descMatch = deck.categoryDescription.toLowerCase().contains(q);
-      return nameMatch || descMatch;
-    }).toList();
+  bool _isLightGradient(Deck deck) {
+    if (deck.gradient.colors.isEmpty) return false;
+    double totalLum = 0;
+    for (final c in deck.gradient.colors) {
+      totalLum += Color(c).computeLuminance();
+    }
+    final avgLum = totalLum / deck.gradient.colors.length;
+    final firstLum = Color(deck.gradient.colors.first).computeLuminance();
+    return avgLum > 0.45 || firstLum > 0.6;
+  }
+
+  List<Deck> get _filteredDecks {
+    List<Deck> list = List<Deck>.from(_decks);
+
+    // 1. Filter by favorites or trending
+    if (_activeFilter == DeckSortFilter.favorites) {
+      list = list.where((d) => _favoriteDeckIds.contains(d.id)).toList();
+    } else if (_activeFilter == DeckSortFilter.trending) {
+      list = list.where((d) => d.isTrending).toList();
+    }
+
+    // 2. Sorting
+    switch (_activeFilter) {
+      case DeckSortFilter.alphabetical:
+        list.sort(
+          (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+        );
+        break;
+      case DeckSortFilter.trending:
+      case DeckSortFilter.all:
+      case DeckSortFilter.favorites:
+    }
+
+    return list;
+  }
+
+  Future<void> _toggleFavorite(Deck deck) async {
+    await _storageService.toggleFavoriteDeck(deck.id);
+    setState(() {
+      if (_favoriteDeckIds.contains(deck.id)) {
+        _favoriteDeckIds.remove(deck.id);
+      } else {
+        _favoriteDeckIds.add(deck.id);
+      }
+    });
+    _audioEngine.lightImpact();
   }
 
   @override
@@ -75,8 +120,27 @@ class _HomeScreenState extends State<HomeScreen> {
       _teamRounds = 3;
     }
 
-    // 2. Load Decks & Listen to real-time decks stream
+    // 2. Load Decks & Listen to local Hive box updates
     _subscribeToDecks();
+
+    // 3. Check for remote app updates
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _checkForAppUpdate();
+    });
+  }
+
+  Future<void> _checkForAppUpdate() async {
+    try {
+      final updateInfo = await AppUpdateService().checkForUpdate();
+      if (updateInfo != null && mounted) {
+        await AppUpdateService().recordPromptShown();
+        if (mounted) {
+          AppUpdateDialog.show(context, updateInfo: updateInfo);
+        }
+      }
+    } catch (e) {
+      debugPrint('[HomeScreen] App update check failed: $e');
+    }
   }
 
   void _setPortraitOnly() {
@@ -84,93 +148,95 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _subscribeToDecks() async {
-    final customDecks = _storageService.getCustomDecks();
-    final initialDecks = await _categoryService.getAllCategories();
+    _decksBox = await Hive.openBox<DeckHive>(HiveBoxes.decks);
+    _reloadDecksFromBox();
 
-    final combined = _mergeDecks(customDecks, initialDecks);
-    if (!mounted) return;
+    _decksSubscription = _decksBox!.watch().listen((_) {
+      if (!mounted) return;
+      _reloadDecksFromBox();
+    });
+  }
 
-    final persistedCategoryIds = _storageService.getLastCategoryIds();
-    String targetId = combined.isNotEmpty ? combined.first.id : "";
+  void _reloadDecksFromBox() {
+    if (_decksBox == null || !_decksBox!.isOpen) return;
 
-    if (persistedCategoryIds.isNotEmpty) {
-      for (final id in persistedCategoryIds) {
-        if (combined.any((d) => d.id == id)) {
+    final favIds = _storageService.getFavoriteDeckIds().toSet();
+
+    final list =
+        _decksBox!.values
+            .where((hive) => hive.isAvailable)
+            .map((hive) => DeckMapper.fromHive(hive))
+            .toList();
+
+    list.sort((a, b) {
+      if (a.isTrending != b.isTrending) return a.isTrending ? -1 : 1;
+      if (a.sortOrder != b.sortOrder) return a.sortOrder.compareTo(b.sortOrder);
+      return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+    });
+
+    final persistedDeckIds = _storageService.getLastDeckIds();
+    String targetId = list.isNotEmpty ? list.first.id : "";
+
+    if (persistedDeckIds.isNotEmpty) {
+      for (final id in persistedDeckIds) {
+        if (list.any((d) => d.id == id)) {
           targetId = id;
           break;
         }
       }
     }
 
-    setState(() {
-      _decks = combined;
-      _selectedDeckIds = {targetId};
-      _isLoading = false;
-    });
-
-    _decksSubscription = _categoryService.streamDecks().listen((
-      firestoreDecks,
-    ) {
-      if (!mounted) return;
-      final currentCustom = _storageService.getCustomDecks();
-      final updated = _mergeDecks(currentCustom, firestoreDecks);
-      // Rebuild if deck count, words count, trending flag, or deck properties changed
-      final hasChanged =
-          _decks.length != updated.length ||
-          !_decks.every(
-            (d) => updated.any(
-              (u) =>
-                  u.id == d.id &&
-                  u.words.length == d.words.length &&
-                  u.isTrending == d.isTrending &&
-                  u.name == d.name &&
-                  u.icon == d.icon &&
-                  u.gradient.join(',') == d.gradient.join(','),
-            ),
-          );
-
-      if (hasChanged) {
-        setState(() {
-          _decks = updated;
-          if (!_selectedDeckIds.any((id) => updated.any((d) => d.id == id))) {
-            if (updated.isNotEmpty) {
-              _selectedDeckIds = {updated.first.id};
-            }
-          }
-        });
-      }
-    });
+    if (mounted) {
+      setState(() {
+        _decks = list;
+        _favoriteDeckIds = favIds;
+        if (!_selectedDeckIds.any((id) => list.any((d) => d.id == id))) {
+          _selectedDeckIds =
+              targetId.isNotEmpty
+                  ? {targetId}
+                  : (list.isNotEmpty ? {list.first.id} : {});
+        }
+        _isLoading = false;
+      });
+    }
   }
 
-  List<Category> _mergeDecks(List<Category> custom, List<Category> remote) {
-    final list = <Category>[...custom];
-    for (final r in remote) {
-      if (!list.any((d) => d.id == r.id)) {
-        list.add(r);
-      }
-    }
-    list.sort((a, b) {
-      if (a.isTrending != b.isTrending) return a.isTrending ? -1 : 1;
-      if (a.sortOrder != b.sortOrder) return a.sortOrder.compareTo(b.sortOrder);
-      return a.name.compareTo(b.name);
-    });
-    return list;
+  Future<void> _handlePullToRefresh() async {
+    // final result = await _deckSyncService.checkForUpdates(force: true);
+
+    if (!mounted) return;
+
+    // if (result.decksAdded > 0 || result.decksUpdated > 0) {
+    //   final total = result.decksAdded + result.decksUpdated;
+    //   ScaffoldMessenger.of(context).showSnackBar(
+    //     SnackBar(
+    //       content: Text('Updated $total deck${total > 1 ? "s" : ""}!'),
+    //       behavior: SnackBarBehavior.floating,
+    //       duration: const Duration(seconds: 3),
+    //     ),
+    //   );
+    // }
   }
 
   @override
   void dispose() {
-    _searchController.dispose();
     _decksSubscription?.cancel();
     super.dispose();
   }
 
-  Category get _activeDeck {
+  Deck get _activeDeck {
     if (_decks.isEmpty) {
-      return Category(
+      return Deck(
         id: "fallback",
         name: "Party Charades",
+        description: "Party Game",
         icon: "👑",
-        words: ["Bujho", "Charades", "Party Time"],
+        gradient: DeckGradient(colors: [0xFFFF6B6B, 0xFF4ECDC4]),
+        isAvailable: true,
+        isTrending: false,
+        sortOrder: 0,
+        words: const ["Bujho", "Charades", "Party Time"],
+        version: 1,
       );
     }
     final selected =
@@ -179,18 +245,17 @@ class _HomeScreenState extends State<HomeScreen> {
     return _decks.first;
   }
 
-  List<Category> get _selectedDecks {
+  List<Deck> get _selectedDecks {
     return [_activeDeck];
   }
 
-  void _selectDeck(Category deck) {
+  void _selectDeck(Deck deck) {
     _audioEngine.extraLightImpact();
     HapticFeedback.lightImpact();
     setState(() {
       _selectedDeckIds = {deck.id};
     });
     _storageService.setLastDeckId(deck.id);
-    _storageService.setLastCategoryIds([deck.id]);
   }
 
   void _handleShuffleDeck() {
@@ -217,7 +282,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _showDeckDescriptionModal(Category deck) {
+  void _showDeckDescriptionModal(Deck deck) {
     _audioEngine.lightImpact();
     showModalBottomSheet(
       context: context,
@@ -441,22 +506,12 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _reloadDecks() {
-    final customDecks = _storageService.getCustomDecks();
-    final firestoreDecks = _categoryService.cachedCategories;
-    final updated = _mergeDecks(customDecks, firestoreDecks);
-    setState(() {
-      _decks = updated;
-      if (!_selectedDeckIds.any((id) => updated.any((d) => d.id == id))) {
-        if (updated.isNotEmpty) {
-          _selectedDeckIds = {updated.first.id};
-        }
-      }
-    });
+    _reloadDecksFromBox();
   }
 
   Future<void> _confirmDeleteCustomDeck(
     BuildContext dialogContext,
-    Category deck,
+    Deck deck,
   ) async {
     _audioEngine.heavyImpact();
     HapticFeedback.vibrate();
@@ -509,9 +564,10 @@ class _HomeScreenState extends State<HomeScreen> {
       if (dialogContext.mounted) {
         Navigator.of(dialogContext).pop();
       }
-      await _storageService.deleteCustomDeck(deck.id);
+      final box = await Hive.openBox<DeckHive>(HiveBoxes.decks);
+      await box.delete(deck.id);
       _selectedDeckIds.remove(deck.id);
-      _reloadDecks();
+      _reloadDecksFromBox();
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -560,7 +616,6 @@ class _HomeScreenState extends State<HomeScreen> {
     _audioEngine.extraLightImpact();
 
     _storageService.recordDeckPlayed(selected.first.id);
-    _storageService.setLastCategoryIds([selected.first.id]);
     _storageService.setLastDeckId(selected.first.id);
     _storageService.setGameDuration(_gameDuration);
     _storageService.setTeamMode(_isTeamMode);
@@ -584,7 +639,7 @@ class _HomeScreenState extends State<HomeScreen> {
           builder:
               (_) => GameScreen(
                 time: _gameDuration,
-                selectedCategories: selected,
+                selectedDecks: selected,
                 teamMatchState: teamState,
               ),
         ),
@@ -594,7 +649,7 @@ class _HomeScreenState extends State<HomeScreen> {
         CustomPageRoute(
           builder:
               (_) => OnboardingScreen(
-                selectedCategories: selected,
+                selectedDecks: selected,
                 gameTime: _gameDuration,
                 teamMatchState: teamState,
               ),
@@ -732,15 +787,15 @@ class _HomeScreenState extends State<HomeScreen> {
           child: SafeArea(
             child: Column(
               children: [
-                // 1. TOP BAR
+                // 1. TOP BAR (Settings gear on left, BUJHO in center, Add Deck icon on right)
                 _buildTopBar(isDark),
-                const SizedBox(height: 4),
+                const SizedBox(height: 6),
 
-                // 3. SEARCH BAR (SEARCH BY TITLE OR DESCRIPTION)
-                if (!_isLoading) _buildSearchBar(isDark),
-                const SizedBox(height: 8),
+                // 2. FILTER & SORT BAR
+                if (!_isLoading) _buildFilterBar(isDark),
+                const SizedBox(height: 6),
 
-                // 3. 2-COLUMN ARCADE CARD MATRIX SHOWCASE
+                // 3. ARCADE MOSAIC CARD MATRIX SHOWCASE
                 Expanded(
                   child:
                       _isLoading
@@ -753,7 +808,16 @@ class _HomeScreenState extends State<HomeScreen> {
                               strokeWidth: 3,
                             ),
                           )
-                          : _buildGridView(isDark),
+                          : RefreshIndicator(
+                            onRefresh: _handlePullToRefresh,
+                            color:
+                                isDark
+                                    ? AppTheme.darkPrimaryColor
+                                    : AppTheme.lightPrimaryColor,
+                            backgroundColor:
+                                isDark ? const Color(0xFF1E1938) : Colors.white,
+                            child: _buildGridView(isDark),
+                          ),
                 ),
 
                 const SizedBox(height: 6),
@@ -811,46 +875,31 @@ class _HomeScreenState extends State<HomeScreen> {
           // 3D Arcade Title Text Header
           _buildArcadeTitleText(isDark),
 
-          // Trending Deck button (if any decks are marked trending)
-          Builder(
-            builder: (context) {
-              final trendingList = _decks.where((d) => d.isTrending).toList();
-              if (trendingList.isNotEmpty) {
-                return BouncyGameButton(
-                  onTap: () {
-                    _audioEngine.lightImpact();
-                    TrendingDeckScreen.show(
-                      context,
-                      trendingDecks: trendingList,
-                      gameDuration: _gameDuration,
-                      isTeamMode: _isTeamMode,
-                      teamRounds: _teamRounds,
-                      onPlay: (selected) {
-                        _selectDeck(selected);
-                        _handleStartGame();
-                      },
-                    );
-                  },
-                  child: Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF261F47) : Colors.white,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: Colors.amberAccent, width: 2),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.amberAccent.withAlpha(isDark ? 90 : 40),
-                          blurRadius: 8,
-                          spreadRadius: 1,
-                        ),
-                      ],
-                    ),
-                    child: const Text("🔥", style: TextStyle(fontSize: 18)),
+          // Top Right Add Deck Icon Button (Demoted from top action row to small icon)
+          BouncyGameButton(
+            onTap: _handleCreateCustomDeck,
+            child: Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF261F47) : Colors.white,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color:
+                      isDark
+                          ? Colors.amberAccent.withAlpha(120)
+                          : Colors.black12,
+                  width: 2,
+                ),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Colors.black26,
+                    blurRadius: 6,
+                    offset: Offset(0, 3),
                   ),
-                );
-              }
-              return const SizedBox(width: 44, height: 44);
-            },
+                ],
+              ),
+              child: Icon(CupertinoIcons.add, size: 22, color: iconColor),
+            ),
           ),
         ],
       ),
@@ -917,129 +966,198 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildSearchBar(bool isDark) {
-    final textColor =
-        isDark ? AppTheme.darkTextColor : AppTheme.lightAccentColor;
+  Future<void> _handleCreateCustomDeck() async {
+    _audioEngine.lightImpact();
+    final created = await Navigator.of(context).push<bool>(
+      CustomPageRoute(builder: (_) => const CreateCustomDeckScreen()),
+    );
+    if (created == true) {
+      _reloadDecks();
+    }
+  }
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16.0),
-      child: Container(
-        height: 48,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1E1938) : Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color:
-                isDark
-                    ? Colors.white.withAlpha(30)
-                    : Colors.black.withAlpha(25),
-            width: 1.5,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withAlpha(isDark ? 60 : 15),
-              blurRadius: 8,
-              offset: const Offset(0, 3),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            Icon(
-              CupertinoIcons.search,
-              color: isDark ? Colors.amberAccent : AppTheme.lightPrimaryColor,
-              size: 22,
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: TextField(
-                controller: _searchController,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: textColor,
+  Widget _buildFilterBar(bool isDark) {
+    final filters = [
+      (DeckSortFilter.all, "All", null),
+      (DeckSortFilter.trending, "Trending", "🔥"),
+      (
+        DeckSortFilter.favorites,
+        _favoriteDeckIds.isEmpty
+            ? "Favorites"
+            : "Favorites (${_favoriteDeckIds.length})",
+        "❤️",
+      ),
+      (DeckSortFilter.alphabetical, "A–Z", "🔤"),
+    ];
+
+    return SizedBox(
+      height: 38,
+      child: ListView.separated(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
+        itemCount: filters.length,
+        separatorBuilder: (ctx, idx) => const SizedBox(width: 8),
+        itemBuilder: (context, index) {
+          final item = filters[index];
+          final isSelected = _activeFilter == item.$1;
+          final primaryColor =
+              isDark ? AppTheme.darkPrimaryColor : AppTheme.lightPrimaryColor;
+
+          return GestureDetector(
+            onTap: () {
+              _audioEngine.lightImpact();
+              HapticFeedback.selectionClick();
+              setState(() {
+                _activeFilter = item.$1;
+              });
+            },
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              decoration: BoxDecoration(
+                color:
+                    isSelected
+                        ? (isDark ? Colors.amberAccent : primaryColor)
+                        : (isDark ? const Color(0xFF1E1938) : Colors.white),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color:
+                      isSelected
+                          ? (isDark ? Colors.amberAccent : primaryColor)
+                          : (isDark
+                              ? Colors.white.withAlpha(30)
+                              : Colors.black12),
+                  width: 1.5,
                 ),
-                decoration: InputDecoration(
-                  hintText: "Search decks by title or description...",
-                  hintStyle: TextStyle(
-                    fontSize: 13,
-                    color: textColor.withAlpha(120),
+                boxShadow:
+                    isSelected
+                        ? [
+                          BoxShadow(
+                            color: (isDark ? Colors.amberAccent : primaryColor)
+                                .withAlpha(90),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
+                          ),
+                        ]
+                        : [
+                          BoxShadow(
+                            color: Colors.black.withAlpha(isDark ? 30 : 10),
+                            blurRadius: 4,
+                            offset: const Offset(0, 1),
+                          ),
+                        ],
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (item.$3 != null) ...[
+                    Text(item.$3!, style: const TextStyle(fontSize: 13)),
+                    const SizedBox(width: 5),
+                  ],
+                  Text(
+                    item.$2,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight:
+                          isSelected ? FontWeight.w900 : FontWeight.w700,
+                      color:
+                          isSelected
+                              ? (isDark ? Colors.black : Colors.white)
+                              : (isDark ? Colors.white70 : Colors.black87),
+                      letterSpacing: 0.3,
+                    ),
                   ),
-                  border: InputBorder.none,
-                  isDense: true,
-                ),
-                onChanged: (query) {
-                  setState(() {
-                    _searchQuery = query;
-                  });
-                },
+                ],
               ),
             ),
-            if (_searchQuery.isNotEmpty)
-              GestureDetector(
-                onTap: () {
-                  _audioEngine.extraLightImpact();
-                  _searchController.clear();
-                  setState(() {
-                    _searchQuery = "";
-                  });
-                },
-                child: Icon(
-                  CupertinoIcons.clear_thick_circled,
-                  color: textColor.withAlpha(140),
-                  size: 20,
-                ),
-              ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
 
-  Widget _buildCreateCustomDeckCard(bool isDark) {
-    final primaryColor =
-        isDark ? AppTheme.darkPrimaryColor : AppTheme.lightPrimaryColor;
+  Widget _buildHeroTrendingDeckCard(Deck deck, bool isDark) {
+    final isSelected = _selectedDeckIds.contains(deck.id);
+    final isFav = _favoriteDeckIds.contains(deck.id);
+    final isLight = _isLightGradient(deck);
+
+    final titleColor = isLight ? const Color(0xFF1E1430) : Colors.white;
+    final titleShadow =
+        isLight
+            ? const [
+              Shadow(color: Colors.white, blurRadius: 4, offset: Offset(0, 1)),
+            ]
+            : const [
+              Shadow(
+                color: Colors.black87,
+                blurRadius: 6,
+                offset: Offset(0, 2),
+              ),
+            ];
+
+    final descColor =
+        isLight
+            ? const Color(0xFF2E2442).withAlpha(230)
+            : Colors.white.withAlpha(220);
+
+    final badgeBg =
+        isLight
+            ? const Color(0xFF1E1430).withAlpha(230)
+            : Colors.black.withAlpha(180);
+
+    final iconBoxBg =
+        isLight ? Colors.white.withAlpha(200) : Colors.black.withAlpha(45);
+    final iconBoxBorder =
+        isLight ? Colors.black.withAlpha(35) : Colors.white.withAlpha(70);
 
     return BouncyGameButton(
-      onTap: () async {
-        _audioEngine.lightImpact();
-        final created = await Navigator.of(context).push<bool>(
-          CustomPageRoute(builder: (_) => const CreateCustomDeckScreen()),
-        );
-        if (created == true) {
-          _reloadDecks();
-        }
-      },
+      onTap: () => _selectDeck(deck),
+      onLongPress: () => _showDeckDescriptionModal(deck),
       child: Container(
+        height: 156,
         decoration: BoxDecoration(
-          color:
-              isDark ? Colors.white.withAlpha(12) : Colors.black.withAlpha(8),
           borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: primaryColor.withAlpha(180), width: 2.0),
+          gradient: deck.gradient.toFlutterGradient(),
+          border:
+              isSelected
+                  ? Border.all(color: Colors.amberAccent, width: 3.5)
+                  : Border.all(
+                    color:
+                        isLight
+                            ? Colors.black.withAlpha(40)
+                            : Colors.white.withAlpha(120),
+                    width: 2.0,
+                  ),
           boxShadow: [
             BoxShadow(
-              color: isDark ? const Color(0xFF0C091A) : Colors.black26,
-              offset: const Offset(0, 5),
+              color: isDark ? const Color(0xFF0C091A) : Colors.black45,
+              offset: const Offset(0, 6),
               blurRadius: 0,
             ),
+            if (isSelected)
+              BoxShadow(
+                color: Colors.amberAccent.withAlpha(160),
+                blurRadius: 18,
+                spreadRadius: 1,
+              ),
           ],
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(21),
           child: Stack(
             children: [
-              // Top Gloss Reflection Strip
+              // Gloss Strip
               Positioned(
                 top: 0,
                 left: 0,
                 right: 0,
-                height: 36,
+                height: 40,
                 child: Container(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       colors: [
-                        Colors.white.withAlpha(35),
+                        Colors.white.withAlpha(isLight ? 80 : 60),
                         Colors.white.withAlpha(0),
                       ],
                       begin: Alignment.topCenter,
@@ -1049,45 +1167,342 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
 
-              // Center Content
+              // Top Left Badges: Selection Checkmark + Trending Now
+              Positioned(
+                top: 10,
+                left: 10,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (isSelected)
+                      Container(
+                        padding: const EdgeInsets.all(5),
+                        margin: const EdgeInsets.only(right: 6),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withAlpha(200),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: Colors.amberAccent,
+                            width: 1.5,
+                          ),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Colors.black38,
+                              blurRadius: 4,
+                              offset: Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        child: const Icon(
+                          CupertinoIcons.checkmark_circle_fill,
+                          size: 14,
+                          color: Colors.amberAccent,
+                        ),
+                      ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: badgeBg,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: Colors.amberAccent,
+                          width: 1.5,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.amberAccent.withAlpha(90),
+                            blurRadius: 6,
+                            offset: const Offset(0, 1),
+                          ),
+                        ],
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text("🔥", style: TextStyle(fontSize: 12)),
+                          SizedBox(width: 4),
+                          Text(
+                            "TRENDING NOW",
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w900,
+                              color: Colors.amberAccent,
+                              letterSpacing: 0.8,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              // Top Right Action (Favourite only)
+              Positioned(
+                top: 10,
+                right: 10,
+                child: GestureDetector(
+                  onTap: () => _toggleFavorite(deck),
+                  child: Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withAlpha(140),
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color:
+                            isFav
+                                ? const Color(0xFFFF4081)
+                                : Colors.white.withAlpha(100),
+                        width: 1.2,
+                      ),
+                    ),
+                    child: Icon(
+                      isFav ? CupertinoIcons.heart_fill : CupertinoIcons.heart,
+                      color: isFav ? const Color(0xFFFF4081) : Colors.white,
+                      size: 16,
+                    ),
+                  ),
+                ),
+              ),
+
+              // Center / Hero Content
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 44, 16, 12),
+                child: Row(
+                  children: [
+                    // Big Icon Box
+                    Container(
+                      width: 76,
+                      height: 76,
+                      decoration: BoxDecoration(
+                        color: iconBoxBg,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: iconBoxBorder, width: 2),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Colors.black26,
+                            blurRadius: 8,
+                            offset: Offset(0, 3),
+                          ),
+                        ],
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        deck.icon.isNotEmpty ? deck.icon : "🎴",
+                        style: const TextStyle(fontSize: 42),
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+
+                    // Deck Details
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            deck.name.toUpperCase(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w900,
+                              fontSize: 18,
+                              color: titleColor,
+                              letterSpacing: 0.8,
+                              shadows: titleShadow,
+                            ),
+                          ),
+                          if (deck.description.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              deck.description,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: descColor,
+                                height: 1.2,
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 8),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDeckCard(Deck deck, bool isDark) {
+    final isSelected = _selectedDeckIds.contains(deck.id);
+    final isFav = _favoriteDeckIds.contains(deck.id);
+    final isLight = _isLightGradient(deck);
+
+    final titleColor = isLight ? const Color(0xFF1E1430) : Colors.white;
+    final titleShadow =
+        isLight
+            ? const [
+              Shadow(color: Colors.white, blurRadius: 4, offset: Offset(0, 1)),
+            ]
+            : const [
+              Shadow(
+                color: Colors.black87,
+                blurRadius: 6,
+                offset: Offset(0, 2),
+              ),
+            ];
+
+    // final wordChipBg =
+    //     isLight
+    //         ? const Color(0xFF1E1430).withAlpha(220)
+    //         : Colors.black.withAlpha(110);
+
+    return BouncyGameButton(
+      onTap: () => _selectDeck(deck),
+      onLongPress: () => _showDeckDescriptionModal(deck),
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(24),
+          gradient: deck.gradient.toFlutterGradient(),
+          border:
+              isSelected
+                  ? Border.all(color: Colors.amberAccent, width: 3.5)
+                  : Border.all(
+                    color:
+                        isLight
+                            ? Colors.black.withAlpha(35)
+                            : Colors.white.withAlpha(90),
+                    width: 2.0,
+                  ),
+          boxShadow: [
+            // 3D Dark Bottom Bevel Offset (Supercell Style)
+            BoxShadow(
+              color: isDark ? const Color(0xFF0C091A) : Colors.black45,
+              offset: const Offset(0, 6),
+              blurRadius: 0,
+            ),
+            if (isSelected)
+              BoxShadow(
+                color: Colors.amberAccent.withAlpha(160),
+                blurRadius: 18,
+                spreadRadius: 1,
+              ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(21),
+          child: Stack(
+            children: [
+              // Top High-Gloss Highlight Reflection Strip
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: 36,
+                child: Container(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        Colors.white.withAlpha(isLight ? 75 : 55),
+                        Colors.white.withAlpha(0),
+                      ],
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                    ),
+                  ),
+                ),
+              ),
+
+              // Top Left Selection Status Badge
+              if (isSelected)
+                Positioned(
+                  top: 10,
+                  left: 10,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withAlpha(200),
+                      borderRadius: BorderRadius.circular(20),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Colors.black38,
+                          blurRadius: 4,
+                          offset: Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    child: const Icon(
+                      CupertinoIcons.checkmark_circle_fill,
+                      size: 14,
+                      color: Colors.amberAccent,
+                    ),
+                  ),
+                ),
+
+              // Top Right Action (Favourite only)
+              Positioned(
+                top: 10,
+                right: 10,
+                child: GestureDetector(
+                  onTap: () => _toggleFavorite(deck),
+                  child: Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withAlpha(130),
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color:
+                            isFav
+                                ? const Color(0xFFFF4081)
+                                : Colors.white.withAlpha(90),
+                        width: 1.2,
+                      ),
+                    ),
+                    child: Icon(
+                      isFav ? CupertinoIcons.heart_fill : CupertinoIcons.heart,
+                      color: isFav ? const Color(0xFFFF4081) : Colors.white,
+                      size: 14,
+                    ),
+                  ),
+                ),
+              ),
+
+              // Center Content: Emoji & Name
               Center(
                 child: Padding(
-                  padding: const EdgeInsets.all(12.0),
+                  padding: const EdgeInsets.fromLTRB(10.0, 26.0, 10.0, 10.0),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: primaryColor.withAlpha(40),
-                          shape: BoxShape.circle,
-                          border: Border.all(color: primaryColor, width: 2),
-                        ),
-                        child: Icon(
-                          CupertinoIcons.add,
-                          size: 32,
-                          color: primaryColor,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
                       Text(
-                        "CREATE DECK",
+                        deck.icon.isNotEmpty ? deck.icon : "🎴",
+                        style: const TextStyle(fontSize: 38),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        deck.name.toUpperCase(),
                         textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontWeight: FontWeight.w900,
-                          fontSize: 13,
-                          color: isDark ? Colors.white : Colors.black,
-                          letterSpacing: 1.0,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        "+ Custom Deck",
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 10,
-                          color: primaryColor,
-                          letterSpacing: 0.5,
+                          fontSize: 15,
+                          color: titleColor,
+                          letterSpacing: 0.6,
+                          shadows: titleShadow,
                         ),
                       ),
                     ],
@@ -1105,198 +1520,90 @@ class _HomeScreenState extends State<HomeScreen> {
     final filtered = _filteredDecks;
     if (filtered.isEmpty) {
       return Center(
-        child: Text(
-          "No decks found",
-          style: TextStyle(
-            color: isDark ? Colors.white60 : Colors.black54,
-            fontWeight: FontWeight.bold,
-          ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text("🎴", style: TextStyle(fontSize: 40)),
+            const SizedBox(height: 8),
+            Text(
+              "No decks found",
+              style: TextStyle(
+                color: isDark ? Colors.white60 : Colors.black54,
+                fontWeight: FontWeight.bold,
+                fontSize: 16,
+              ),
+            ),
+            if (_activeFilter != DeckSortFilter.all) ...[
+              const SizedBox(height: 12),
+              OutlinedButton(
+                onPressed: () {
+                  _audioEngine.lightImpact();
+                  setState(() {
+                    _activeFilter = DeckSortFilter.all;
+                  });
+                },
+                child: const Text("Show All Decks"),
+              ),
+            ],
+          ],
         ),
       );
     }
 
-    return GridView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      physics: const BouncingScrollPhysics(),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        childAspectRatio: 0.88,
-        crossAxisSpacing: 12,
-        mainAxisSpacing: 12,
+    final bool showHero =
+        filtered.isNotEmpty &&
+        filtered.first.isTrending &&
+        (_activeFilter == DeckSortFilter.all ||
+            _activeFilter == DeckSortFilter.trending);
+
+    final heroDeck = showHero ? filtered.first : null;
+    final gridDecks = showHero ? filtered.sublist(1) : filtered;
+
+    return CustomScrollView(
+      physics: const AlwaysScrollableScrollPhysics(
+        parent: BouncingScrollPhysics(),
       ),
-      itemCount: filtered.length + 1,
-      itemBuilder: (context, index) {
-        if (index == filtered.length) {
-          return _buildCreateCustomDeckCard(isDark);
-        }
-
-        final deck = filtered[index];
-        final isSelected = _selectedDeckIds.contains(deck.id);
-
-        return BouncyGameButton(
-          onTap: () => _selectDeck(deck),
-          onLongPress: () => _showDeckDescriptionModal(deck),
-          child: Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(24),
-              gradient: LinearGradient(
-                colors: deck.gradientColors,
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              border:
-                  isSelected
-                      ? Border.all(color: Colors.amberAccent, width: 3.5)
-                      : Border.all(
-                        color: Colors.white.withAlpha(90),
-                        width: 2.0,
-                      ),
-              boxShadow: [
-                // 3D Dark Bottom Bevel Offset (Supercell Style)
-                BoxShadow(
-                  color: isDark ? const Color(0xFF0C091A) : Colors.black45,
-                  offset: const Offset(0, 6),
-                  blurRadius: 0,
-                ),
-                if (isSelected)
-                  BoxShadow(
-                    color: Colors.amberAccent.withAlpha(160),
-                    blurRadius: 18,
-                    spreadRadius: 1,
-                  ),
-              ],
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(21),
-              child: Stack(
-                children: [
-                  // Top High-Gloss Highlight Reflection Strip
-                  Positioned(
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    height: 36,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [
-                            Colors.white.withAlpha(55),
-                            Colors.white.withAlpha(0),
-                          ],
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  // Top Left Selection Status Badge
-                  if (isSelected)
-                    Positioned(
-                      top: 10,
-                      left: 10,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 9,
-                          vertical: 9,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withAlpha(200),
-                          borderRadius: BorderRadius.circular(20),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Colors.black38,
-                              blurRadius: 4,
-                              offset: Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        child: Icon(
-                          CupertinoIcons.checkmark_circle_fill,
-                          size: 14,
-                          color: Colors.amberAccent,
-                        ),
-                      ),
-                    ),
-
-                  // Top Right Info Modal Button
-                  Positioned(
-                    top: 10,
-                    right: 10,
-                    child: GestureDetector(
-                      onTap: () => _showDeckDescriptionModal(deck),
-                      child: Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withAlpha(130),
-                          shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white.withAlpha(90)),
-                        ),
-                        child: const Icon(
-                          CupertinoIcons.info_circle_fill,
-                          color: Colors.white,
-                          size: 16,
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  // Center Content: Emoji, Name & Word Count
-                  Center(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        12.0,
-                        24.0,
-                        12.0,
-                        12.0,
-                      ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            deck.icon.isNotEmpty ? deck.icon : "🎴",
-                            style: const TextStyle(fontSize: 42),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            deck.name.toUpperCase(),
-                            textAlign: TextAlign.center,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w900,
-                              fontSize: 14,
-                              color: Colors.white,
-                              letterSpacing: 0.8,
-                              shadows: [
-                                Shadow(
-                                  color: Colors.black87,
-                                  blurRadius: 6,
-                                  offset: Offset(0, 2),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+      slivers: [
+        if (heroDeck != null)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+              child: _buildHeroTrendingDeckCard(heroDeck, isDark),
             ),
           ),
-        );
-      },
+        SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          sliver: SliverGrid(
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              childAspectRatio: 0.88,
+              crossAxisSpacing: 12,
+              mainAxisSpacing: 12,
+            ),
+            delegate: SliverChildBuilderDelegate((context, index) {
+              final deck = gridDecks[index];
+              return _buildDeckCard(deck, isDark);
+            }, childCount: gridDecks.length),
+          ),
+        ),
+        const SliverToBoxAdapter(child: SizedBox(height: 36)),
+      ],
     );
   }
 
   // --- STICKY ACTION HUD ---
   Widget _buildStickyActionHUD(bool isDark) {
+    final activeDeck = _activeDeck;
     final primaryGlowColor =
         isDark ? AppTheme.darkPrimaryColor : AppTheme.lightPrimaryColor;
     final hudSurface = isDark ? const Color(0xFF1A1A1E) : Colors.white;
     final borderColor =
         isDark ? Colors.white.withAlpha(25) : Colors.black.withAlpha(20);
+
+    final deckName =
+        activeDeck.name.trim().isNotEmpty
+            ? activeDeck.name.trim().toUpperCase()
+            : "DECK";
 
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16),
@@ -1316,12 +1623,12 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Mode Toggle + Dropdowns Row
+          // Row 1: [Solo/Team Toggle] | [Time Dropdown] | [Round Dropdown if Team] | [Shuffle Icon 🎲]
           Row(
             children: [
-              // Solo vs Team Segment Switch - Fixed flex allocation so size remains identical in both modes
+              // Solo vs Team Segment Switch
               Expanded(
-                flex: 4,
+                flex: _isTeamMode ? 4 : 4,
                 child: Container(
                   height: 42,
                   padding: const EdgeInsets.all(3),
@@ -1399,62 +1706,87 @@ class _HomeScreenState extends State<HomeScreen> {
 
               const SizedBox(width: 8),
 
-              // Other Settings (Timer & Rounds) - Takes the rest of the available space
+              // Timer Dropdown Pill
               Expanded(
-                flex: 6,
-                child: Row(
-                  children: [
-                    // Timer Dropdown Pill
-                    Expanded(
-                      child: _buildDropdownPill<int>(
-                        icon: CupertinoIcons.timer_fill,
-                        value: _gameDuration,
-                        label: "${_gameDuration}s",
-                        items:
-                            _timeOptions.map((sec) {
-                              return DropdownMenuItem<int>(
-                                value: sec,
-                                child: Text("${sec}s"),
-                              );
-                            }).toList(),
-                        onChanged: (newTime) {
-                          if (newTime != null) {
-                            _audioEngine.extraLightImpact();
-                            setState(() => _gameDuration = newTime);
-                            _storageService.setGameDuration(newTime);
-                          }
-                        },
-                        isDark: isDark,
-                      ),
-                    ),
+                flex: _isTeamMode ? 3 : 4,
+                child: _buildDropdownPill<int>(
+                  icon: CupertinoIcons.timer_fill,
+                  value: _gameDuration,
+                  label: "${_gameDuration}s",
+                  items:
+                      _timeOptions.map((sec) {
+                        return DropdownMenuItem<int>(
+                          value: sec,
+                          child: Text("${sec}s"),
+                        );
+                      }).toList(),
+                  onChanged: (newTime) {
+                    if (newTime != null) {
+                      _audioEngine.extraLightImpact();
+                      setState(() => _gameDuration = newTime);
+                      _storageService.setGameDuration(newTime);
+                    }
+                  },
+                  isDark: isDark,
+                ),
+              ),
 
-                    // Round Dropdown Pill (Team Mode Only)
-                    if (_isTeamMode) ...[
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: _buildDropdownPill<int>(
-                          icon: CupertinoIcons.flag_fill,
-                          value: _teamRounds,
-                          label: "$_teamRounds Rds",
-                          items:
-                              _roundOptions.map((rounds) {
-                                return DropdownMenuItem<int>(
-                                  value: rounds,
-                                  child: Text("$rounds Rds"),
-                                );
-                              }).toList(),
-                          onChanged: (newRounds) {
-                            if (newRounds != null) {
-                              _audioEngine.extraLightImpact();
-                              setState(() => _teamRounds = newRounds);
-                              _storageService.setTeamRounds(newRounds);
-                            }
-                          },
-                          isDark: isDark,
-                        ),
+              // Round Dropdown Pill (Team Mode Only)
+              if (_isTeamMode) ...[
+                const SizedBox(width: 8),
+                Expanded(
+                  flex: 3,
+                  child: _buildDropdownPill<int>(
+                    icon: CupertinoIcons.flag_fill,
+                    value: _teamRounds,
+                    label: "$_teamRounds Rds",
+                    items:
+                        _roundOptions.map((rounds) {
+                          return DropdownMenuItem<int>(
+                            value: rounds,
+                            child: Text("$rounds Rds"),
+                          );
+                        }).toList(),
+                    onChanged: (newRounds) {
+                      if (newRounds != null) {
+                        _audioEngine.extraLightImpact();
+                        setState(() => _teamRounds = newRounds);
+                        _storageService.setTeamRounds(newRounds);
+                      }
+                    },
+                    isDark: isDark,
+                  ),
+                ),
+              ],
+
+              const SizedBox(width: 8),
+
+              // Shuffle Icon Button (🎲)
+              BouncyGameButton(
+                onTap: _handleShuffleDeck,
+                child: Container(
+                  height: 42,
+                  width: 44,
+                  decoration: BoxDecoration(
+                    color:
+                        isDark
+                            ? const Color(0xFF26262B)
+                            : const Color(0xFFEFEFEF),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: Colors.amberAccent.withAlpha(isDark ? 160 : 200),
+                      width: 1.5,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.amberAccent.withAlpha(isDark ? 30 : 20),
+                        blurRadius: 4,
+                        offset: const Offset(0, 1),
                       ),
                     ],
-                  ],
+                  ),
+                  alignment: Alignment.center,
+                  child: const Text("🎲", style: TextStyle(fontSize: 22)),
                 ),
               ),
             ],
@@ -1524,7 +1856,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ],
                       ),
                     ),
-                    SizedBox(width: 5),
+                    const SizedBox(width: 5),
                     BouncyGameButton(
                       onTap: _openTeamCustomization,
                       child: Icon(
@@ -1541,127 +1873,62 @@ class _HomeScreenState extends State<HomeScreen> {
 
           const SizedBox(height: 12),
 
-          // Action Row: Shuffle Button + Primary Hero Play CTA Button
-          Row(
-            children: [
-              // Shuffle Deck Button
-              Tooltip(
-                message: "Shuffle Decks",
-                child: BouncyGameButton(
-                  onTap: _handleShuffleDeck,
-                  child: Container(
-                    width: 58,
-                    height: 58,
-                    decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF261F47) : Colors.white,
-                      borderRadius: BorderRadius.circular(22),
-                      border: Border.all(
-                        color:
-                            isDark
-                                ? Colors.amberAccent.withAlpha(160)
-                                : Colors.amber.shade700,
-                        width: 2.5,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color:
-                              isDark ? const Color(0xFF0C091A) : Colors.black26,
-                          offset: const Offset(0, 5),
+          // Row 2: Massive "PLAY [SELECTED DECK]" Button (Full Width)
+          BouncyGameButton(
+            onTap: _handleStartGame,
+            child: Container(
+              height: 62,
+              width: double.infinity,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFFFFEA00), Color(0xFFFF9100)],
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                ),
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: Colors.white, width: 2.5),
+                boxShadow: const [
+                  // Solid 3D Dark Bottom Push Bevel
+                  BoxShadow(color: Color(0xFF8E4800), offset: Offset(0, 5)),
+                  BoxShadow(
+                    color: Colors.amberAccent,
+                    blurRadius: 16,
+                    spreadRadius: -2,
+                    offset: Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            "PLAY $deckName",
+                            style: const TextStyle(
+                              color: Colors.black,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 1.2,
+                            ),
+                          ),
                         ),
-                        BoxShadow(
-                          color: Colors.amber.withAlpha(60),
-                          blurRadius: 10,
-                          spreadRadius: -1,
-                        ),
-                      ],
-                    ),
-                    child: Center(
-                      child: Icon(
-                        CupertinoIcons.shuffle,
-                        color:
-                            isDark ? Colors.amberAccent : Colors.amber.shade800,
-                        size: 24,
                       ),
-                    ),
+                      const SizedBox(width: 8),
+                      const Icon(
+                        CupertinoIcons.play_arrow_solid,
+                        color: Colors.black,
+                        size: 20,
+                      ),
+                    ],
                   ),
                 ),
               ),
-              const SizedBox(width: 10),
-
-              // Primary Hero Play CTA Button
-              Expanded(
-                child: BouncyGameButton(
-                  onTap: _handleStartGame,
-                  child: Container(
-                    height: 58,
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFFFFEA00), Color(0xFFFF9100)],
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                      ),
-                      borderRadius: BorderRadius.circular(22),
-                      border: Border.all(color: Colors.white, width: 2.5),
-                      boxShadow: const [
-                        // Solid 3D Dark Bottom Push Bevel
-                        BoxShadow(
-                          color: Color(0xFF8E4800),
-                          offset: Offset(0, 5),
-                        ),
-                        BoxShadow(
-                          color: Colors.amberAccent,
-                          blurRadius: 16,
-                          spreadRadius: -2,
-                          offset: Offset(0, 2),
-                        ),
-                      ],
-                    ),
-                    child: Center(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Flexible(
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(
-                                  _isTeamMode
-                                      ? "PLAY TEAM BATTLE"
-                                      : "PLAY SOLO",
-                                  style: const TextStyle(
-                                    color: Colors.black,
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w900,
-                                    letterSpacing: 1.2,
-                                    shadows: [
-                                      Shadow(
-                                        color: Colors.white70,
-                                        offset: Offset(0, 1),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Container(
-                              padding: const EdgeInsets.all(4),
-                              child: const Icon(
-                                CupertinoIcons.play_fill,
-                                color: Colors.black,
-                                size: 20,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
         ],
       ),
@@ -1725,10 +1992,10 @@ class _HomeScreenState extends State<HomeScreen> {
 }
 
 class _SurpriseMeDialog extends StatefulWidget {
-  final List<Category> decks;
+  final List<Deck> decks;
   final GameAudioEngine audioEngine;
-  final ValueChanged<Category> onSelectDeck;
-  final ValueChanged<Category> onPlayDeck;
+  final ValueChanged<Deck> onSelectDeck;
+  final ValueChanged<Deck> onPlayDeck;
 
   const _SurpriseMeDialog({
     required this.decks,
@@ -1744,8 +2011,8 @@ class _SurpriseMeDialog extends StatefulWidget {
 class _SurpriseMeDialogState extends State<_SurpriseMeDialog>
     with SingleTickerProviderStateMixin {
   bool _isShuffling = true;
-  Category? _chosenDeck;
-  Category? _displayDeck;
+  Deck? _chosenDeck;
+  Deck? _displayDeck;
   Timer? _shuffleTimer;
   late AnimationController _spinController;
 

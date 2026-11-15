@@ -11,7 +11,6 @@ import 'package:guess_up/blocs/theme/theme_state.dart';
 import 'package:guess_up/constants/app_info.dart';
 import 'package:guess_up/data/sync/deck_sync_service.dart';
 import 'package:guess_up/screens/animated_splash_screen.dart';
-import 'package:guess_up/services/category_service.dart';
 import 'package:guess_up/services/audio_service.dart';
 import 'package:guess_up/services/storage_service.dart';
 import 'package:guess_up/theme/app_theme.dart';
@@ -34,14 +33,7 @@ void main() async {
 
   SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-  SystemChrome.setSystemUIOverlayStyle(
-    const SystemUiOverlayStyle(
-      statusBarColor: Colors.transparent,
-      statusBarIconBrightness: Brightness.light,
-      statusBarBrightness: Brightness.dark,
-      systemNavigationBarColor: Colors.transparent,
-    ),
-  );
+  // System UI overlay style is now set dynamically in MaterialApp.builder
 
   // 1. Initialize Game Object Storage
   final storageService = GameStorageService();
@@ -71,8 +63,6 @@ void main() async {
     debugPrint("Non-critical audio engine init bypass: $e");
   }
 
-  final categoryService = CategoryService();
-
   runApp(
     MultiBlocProvider(
       providers: [
@@ -80,8 +70,8 @@ void main() async {
         BlocProvider<DeckCubit>(
           create:
               (_) => DeckCubit(
-                categoryService: categoryService,
                 storageService: storageService,
+                syncService: deckSyncService,
               )..loadDecks(),
         ),
       ],
@@ -131,15 +121,26 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           theme: AppTheme.lightTheme,
           darkTheme: AppTheme.darkTheme,
           builder: (context, child) {
+            final isDark = Theme.of(context).brightness == Brightness.dark;
             final mediaQuery = MediaQuery.of(context);
-            return MediaQuery(
-              data: mediaQuery.copyWith(
-                textScaler: mediaQuery.textScaler.clamp(
-                  minScaleFactor: 0.85,
-                  maxScaleFactor: 1.25,
-                ),
+            return AnnotatedRegion<SystemUiOverlayStyle>(
+              value: SystemUiOverlayStyle(
+                statusBarColor: Colors.transparent,
+                statusBarIconBrightness:
+                    isDark ? Brightness.light : Brightness.dark,
+                statusBarBrightness:
+                    isDark ? Brightness.dark : Brightness.light,
+                systemNavigationBarColor: Colors.transparent,
               ),
-              child: child!,
+              child: MediaQuery(
+                data: mediaQuery.copyWith(
+                  textScaler: mediaQuery.textScaler.clamp(
+                    minScaleFactor: 0.85,
+                    maxScaleFactor: 1.25,
+                  ),
+                ),
+                child: child!,
+              ),
             );
           },
           home: const AnimatedSplashScreen(),

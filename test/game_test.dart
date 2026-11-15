@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:guess_up/constants/game_constants.dart';
-import 'package:guess_up/models/category.dart';
+import 'package:guess_up/domain/models/deck.dart';
 import 'package:guess_up/services/deck_randomizer.dart';
 import 'package:guess_up/utils/deck_validation.dart';
 
@@ -49,17 +49,29 @@ void main() {
   });
 
   group('DeckRandomizer Tests', () {
-    final cat1 = Category(
-      id: 'cat_1',
+    final cat1 = Deck(
+      id: 'animals',
       name: 'Animals',
+      description: 'Animal deck',
       icon: '🦁',
-      words: ['Lion', 'Tiger', 'Bear', 'Elephant', 'Giraffe'],
+      gradient: DeckGradient(colors: const [0xFFFFD600, 0xFFFF8F00]),
+      isAvailable: true,
+      isTrending: false,
+      sortOrder: 1,
+      words: const ['Lion', 'Tiger', 'Bear', 'Elephant', 'Giraffe'],
+      version: 1,
     );
-    final cat2 = Category(
-      id: 'cat_2',
+    final cat2 = Deck(
+      id: 'food',
       name: 'Food',
+      description: 'Food deck',
       icon: '🍕',
-      words: ['Pizza', 'Burger', 'Taco', 'Pasta', 'Sushi'],
+      gradient: DeckGradient(colors: const [0xFFFF6B6B, 0xFF4ECDC4]),
+      isAvailable: true,
+      isTrending: false,
+      sortOrder: 2,
+      words: const ['Pizza', 'Burger', 'Taco', 'Pasta', 'Sushi'],
+      version: 1,
     );
 
     test('Returns empty list when no categories selected', () {

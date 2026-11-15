@@ -157,9 +157,9 @@ class PrivacyPolicyScreen extends StatelessWidget {
               textColor: textColor,
               primaryColor: primaryColor,
               icon: Icons.cloud_done_rounded,
-              title: "4. Cloud Categories & Data Access",
+              title: "4. Cloud Decks & Data Access",
               content:
-                  "Pre-built game categories are retrieved anonymously from secure cloud storage. No telemetry or user device identifiers are attached to these category fetch requests.",
+                  "Pre-built game decks are retrieved anonymously from secure cloud storage. No telemetry or user device identifiers are attached to these deck fetch requests.",
             ),
 
             const SizedBox(height: 14),

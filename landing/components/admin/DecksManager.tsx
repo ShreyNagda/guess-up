@@ -1,13 +1,16 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Plus, RefreshCw, X, Search, Flame, Palette } from "lucide-react";
+import { Plus, RefreshCw, X, Search, Flame, Palette, Lock } from "lucide-react";
 import {
   Deck,
   getDecksFromFirestore,
   createDeckInFirestore,
   updateDeckInFirestore,
   deleteDeckFromFirestore,
+  getDeckGradientColors,
+  generateSlug,
+  SLUG_REGEX,
 } from "../../lib/firestore";
 
 const EMOJI_OPTIONS = [
@@ -31,26 +34,23 @@ const EMOJI_OPTIONS = [
   "🍕",
 ];
 
-const GRADIENT_PRESETS = [
-  { name: "Gold Arcade", start: "#FFEA00", end: "#FF9100" },
-  { name: "Sunset Orange", start: "#FF6D00", end: "#DD2C00" },
-  { name: "Crimson Blaze", start: "#FF1744", end: "#880E4F" },
-  { name: "Neon Berry", start: "#E040FB", end: "#7C4DFF" },
-  { name: "Electric Cyan", start: "#00E5FF", end: "#0091EA" },
-  { name: "Emerald Mint", start: "#00E676", end: "#00B0FF" },
-  { name: "Cyber Purple", start: "#8A2387", end: "#E94057" },
-  { name: "Midnight Indie", start: "#2E0854", end: "#180B2B" },
-];
+export type GradientStyleType = "diagonal" | "radial";
 
-export function DecksManager() {
+export interface DecksManagerProps {
+  onDecksChange?: (decks: Deck[]) => void;
+}
+
+export function DecksManager({ onDecksChange }: DecksManagerProps = {}) {
   const [decks, setDecks] = useState<Deck[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingDeck, setEditingDeck] = useState<Deck | null>(null);
 
-  // Form states aligned with Category model (lib/models/category.dart)
+  // Form states
   const [name, setName] = useState("");
+  const [slugInput, setSlugInput] = useState("");
+  const [isManualSlug, setIsManualSlug] = useState(false);
   const [icon, setIcon] = useState("🎬");
   const [description, setDescription] = useState("");
   const [isAvailable, setIsAvailable] = useState(true);
@@ -59,12 +59,13 @@ export function DecksManager() {
   const [wordsInput, setWordsInput] = useState("");
   const [startColor, setStartColor] = useState("#FFEA00");
   const [endColor, setEndColor] = useState("#FF9100");
+  const [gradientStyle, setGradientStyle] =
+    useState<GradientStyleType>("diagonal");
   const [saving, setSaving] = useState(false);
 
   const fetchDecks = async () => {
     setLoading(true);
     const data = await getDecksFromFirestore();
-    // Sort logic matching Flutter HomeScreen: isTrending -> sortOrder -> name
     const sorted = [...data].sort((a, b) => {
       const trendingA = a.isTrending ? 1 : 0;
       const trendingB = b.isTrending ? 1 : 0;
@@ -78,6 +79,9 @@ export function DecksManager() {
     });
     setDecks(sorted);
     setLoading(false);
+    if (onDecksChange) {
+      onDecksChange(sorted);
+    }
   };
 
   useEffect(() => {
@@ -87,6 +91,8 @@ export function DecksManager() {
   const openCreateModal = () => {
     setEditingDeck(null);
     setName("");
+    setSlugInput("");
+    setIsManualSlug(false);
     setIcon("🎬");
     setDescription("");
     setIsAvailable(true);
@@ -95,6 +101,7 @@ export function DecksManager() {
     setWordsInput("");
     setStartColor("#FFEA00");
     setEndColor("#FF9100");
+    setGradientStyle("diagonal");
     setIsModalOpen(true);
   };
 
@@ -104,6 +111,8 @@ export function DecksManager() {
     const deckWords =
       (deck.words && deck.words.length > 0 ? deck.words : deck.cards) || [];
     setName(deckName);
+    setSlugInput(deck.id);
+    setIsManualSlug(true);
     setIcon(deck.icon || "🎬");
     setDescription(deck.description || deck.desc || "");
     setIsAvailable(deck.isAvailable !== false);
@@ -111,17 +120,19 @@ export function DecksManager() {
     setSortOrder(Number(deck.sortOrder || 0));
     setWordsInput(deckWords.join(", "));
 
-    // Gradient initialization from category.dart gradient list
-    if (deck.gradient && deck.gradient.length > 0) {
-      setStartColor(deck.gradient[0] || "#FFEA00");
-      setEndColor(
-        deck.gradient.length > 1
-          ? deck.gradient[1]
-          : deck.gradient[0] || "#FF9100",
-      );
+    const [initStart, initEnd] = getDeckGradientColors(deck.gradient);
+    setStartColor(initStart);
+    setEndColor(initEnd);
+
+    const grad = deck.gradient;
+    if (grad && typeof grad === "object" && !Array.isArray(grad)) {
+      if (grad.type === "radial") {
+        setGradientStyle("radial");
+      } else {
+        setGradientStyle("diagonal");
+      }
     } else {
-      setStartColor("#FFEA00");
-      setEndColor("#FF9100");
+      setGradientStyle("diagonal");
     }
 
     setIsModalOpen(true);
@@ -130,6 +141,22 @@ export function DecksManager() {
   const handleSave = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!name.trim()) return;
+
+    if (!editingDeck) {
+      const finalSlug = slugInput.trim();
+      if (!finalSlug || !SLUG_REGEX.test(finalSlug)) {
+        alert(
+          "Please enter a valid slug ID (lowercase letters, numbers, and hyphens only).",
+        );
+        return;
+      }
+      if (decks.some((d) => d.id === finalSlug)) {
+        alert(
+          `A deck with ID "${finalSlug}" already exists. Please choose a unique ID.`,
+        );
+        return;
+      }
+    }
 
     setSaving(true);
     const wordsArray = wordsInput
@@ -140,6 +167,16 @@ export function DecksManager() {
     const cleanStart = startColor.trim() || "#FFEA00";
     const cleanEnd = endColor.trim() || cleanStart;
 
+    let type = "linear";
+    let begin = "topLeft";
+    let end = "bottomRight";
+
+    if (gradientStyle === "radial") {
+      type = "radial";
+      begin = "center";
+      end = "center";
+    }
+
     const deckData: any = {
       name: name.trim(),
       description: description.trim(),
@@ -149,21 +186,27 @@ export function DecksManager() {
       sortOrder: Number(sortOrder) || 0,
       words: wordsArray,
       wordsCount: wordsArray.length,
-      gradient: [cleanStart, cleanEnd],
+      gradient: {
+        type,
+        begin,
+        end,
+        colors: [cleanStart, cleanEnd],
+      },
     };
 
     try {
       if (editingDeck && editingDeck.id) {
         await updateDeckInFirestore(editingDeck.id, deckData);
       } else {
-        await createDeckInFirestore(deckData);
+        await createDeckInFirestore({ ...deckData, id: slugInput.trim() });
       }
       setIsModalOpen(false);
       fetchDecks();
     } catch (err: any) {
       console.error("Firestore save deck error:", err);
       alert(
-        "Failed to save deck to Firestore. Check security rules or console.",
+        err?.message ||
+          "Failed to save deck to Firestore. Check security rules or console.",
       );
     } finally {
       setSaving(false);
@@ -266,8 +309,7 @@ export function DecksManager() {
             const wordsCount =
               deck.wordsCount ?? (deck.words || deck.cards || []).length;
             const isActive = deck.isAvailable !== false;
-            const gradStart = deck.gradient?.[0] || "#FFEA00";
-            const gradEnd = deck.gradient?.[1] || gradStart;
+            const [gradStart, gradEnd] = getDeckGradientColors(deck.gradient);
 
             return (
               <div
@@ -360,8 +402,9 @@ export function DecksManager() {
                 const wordsCount =
                   deck.wordsCount ?? (deck.words || deck.cards || []).length;
                 const isActive = deck.isAvailable !== false;
-                const gradStart = deck.gradient?.[0] || "#FFEA00";
-                const gradEnd = deck.gradient?.[1] || gradStart;
+                const [gradStart, gradEnd] = getDeckGradientColors(
+                  deck.gradient,
+                );
 
                 return (
                   <tr
@@ -535,10 +578,82 @@ export function DecksManager() {
                   required
                   placeholder="e.g. Cricket Legends, Bollywood Classics..."
                   value={name}
-                  onChange={(e) => setName(e.target.value)}
+                  onChange={(e) => {
+                    setName(e.target.value);
+                    if (!isManualSlug && !editingDeck) {
+                      setSlugInput(generateSlug(e.target.value));
+                    }
+                  }}
                   className="w-full h-9 px-3 rounded-md bg-white border border-zinc-200 text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-hidden focus:border-party-orange focus:ring-1 focus:ring-party-orange"
                 />
               </div>
+
+              {/* Slug / Deck ID Field */}
+              {editingDeck ? (
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="font-semibold text-zinc-700 flex items-center gap-1.5">
+                      <span>Deck Slug ID</span>
+                      <span className="bg-zinc-100 text-zinc-600 px-1.5 py-0.5 rounded text-[10px] font-mono flex items-center gap-1 border border-zinc-200">
+                        <Lock className="w-2.5 h-2.5" /> Immutable
+                      </span>
+                    </label>
+                    <span className="text-[11px] font-mono text-zinc-500 font-bold bg-zinc-100 px-1.5 py-0.5 rounded border border-zinc-200">
+                      v{editingDeck.version || 1}
+                    </span>
+                  </div>
+                  <input
+                    type="text"
+                    disabled
+                    value={editingDeck.id}
+                    className="w-full h-9 px-3 rounded-md bg-zinc-100 border border-zinc-200 text-xs font-mono text-zinc-500 cursor-not-allowed select-all"
+                  />
+                  <p className="text-[10px] text-zinc-400 mt-1">
+                    Slug IDs are immutable post-creation to ensure uninterrupted
+                    client sync.
+                  </p>
+                </div>
+              ) : (
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="font-semibold text-zinc-700">
+                      Deck Slug ID <span className="text-rose-500">*</span>
+                    </label>
+                    <span className="text-[10px] text-zinc-400 font-mono">
+                      lowercase, hyphens only
+                    </span>
+                  </div>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. bollywood-buff"
+                    value={slugInput}
+                    onChange={(e) => {
+                      setIsManualSlug(true);
+                      setSlugInput(
+                        e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""),
+                      );
+                    }}
+                    className={`w-full h-9 px-3 rounded-md border text-xs font-mono placeholder:text-zinc-400 focus:outline-hidden ${
+                      !slugInput ||
+                      !SLUG_REGEX.test(slugInput) ||
+                      decks.some((d) => d.id === slugInput)
+                        ? "border-rose-300 bg-rose-50/40 text-rose-900 focus:border-rose-500"
+                        : "border-zinc-200 bg-white text-zinc-900 focus:border-orange-500"
+                    }`}
+                  />
+                  {slugInput && !SLUG_REGEX.test(slugInput) && (
+                    <p className="text-[10px] text-rose-600 mt-1">
+                      Invalid slug shape. Must match ^[a-z0-9]+(-[a-z0-9]+)*$.
+                    </p>
+                  )}
+                  {decks.some((d) => d.id === slugInput) && (
+                    <p className="text-[10px] text-rose-600 mt-1">
+                      A deck with this ID already exists.
+                    </p>
+                  )}
+                </div>
+              )}
 
               {/* Icon Emoji Selection */}
               <div>
@@ -571,39 +686,63 @@ export function DecksManager() {
                 </div>
               </div>
 
-              {/* Gradient Styling (Category.gradient in category.dart) */}
+              {/* Gradient Styling */}
               <div className="p-3 bg-zinc-50 border border-zinc-200 rounded-lg space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <span className="font-semibold text-zinc-800 flex items-center gap-1.5">
+                  <span className="font-semibold text-zinc-800 flex items-center gap-1.5 text-xs">
                     <Palette className="w-3.5 h-3.5 text-zinc-500" />
-                    Theme Gradient (category.gradient)
+                    Theme Gradient
                   </span>
-                  <span className="text-[11px] font-mono text-zinc-500">
-                    {startColor} → {endColor}
-                  </span>
+                  {/* Live Mini Preview Swatch */}
+                  <div
+                    className="w-16 h-5 rounded border border-black/10 shadow-2xs"
+                    style={{
+                      background:
+                        gradientStyle === "radial"
+                          ? `radial-gradient(circle, ${startColor}, ${endColor})`
+                          : `linear-gradient(135deg, ${startColor}, ${endColor})`,
+                    }}
+                  />
                 </div>
 
-                {/* Presets */}
-                <div className="flex flex-wrap gap-1.5">
-                  {GRADIENT_PRESETS.map((p) => (
-                    <button
-                      key={p.name}
-                      type="button"
-                      onClick={() => {
-                        setStartColor(p.start);
-                        setEndColor(p.end);
-                      }}
-                      className="px-2 py-1 rounded text-[10px] font-medium border border-zinc-200 flex items-center gap-1.5 bg-white hover:bg-zinc-100 cursor-pointer"
-                    >
-                      <span
-                        className="w-3 h-3 rounded-full shrink-0 border border-black/10"
-                        style={{
-                          background: `linear-gradient(135deg, ${p.start}, ${p.end})`,
-                        }}
-                      />
-                      <span>{p.name}</span>
-                    </button>
-                  ))}
+                {/* Gradient Type Selector (Radio Chips) */}
+                <div>
+                  <label className="block text-[11px] text-zinc-500 mb-1.5 font-medium">
+                    Gradient Type / Direction
+                  </label>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                    {[
+                      { id: "linear", label: "Linear" },
+                      { id: "radial", label: "Radial" },
+                    ].map((opt) => {
+                      const isSelected = gradientStyle === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() =>
+                            setGradientStyle(opt.id as GradientStyleType)
+                          }
+                          className={`px-2.5 py-1.5 rounded-md text-xs font-semibold border flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
+                            isSelected
+                              ? "bg-amber-50 border-amber-500 text-amber-900 shadow-2xs"
+                              : "bg-white border-zinc-200 text-zinc-600 hover:bg-zinc-100"
+                          }`}
+                        >
+                          <input
+                            type="radio"
+                            name="gradientStyle"
+                            checked={isSelected}
+                            onChange={() =>
+                              setGradientStyle(opt.id as GradientStyleType)
+                            }
+                            className="w-3 h-3 text-amber-600 focus:ring-0 cursor-pointer"
+                          />
+                          <span>{opt.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
 
                 {/* Custom Hex Inputs */}
@@ -667,7 +806,7 @@ export function DecksManager() {
                   rows={2}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Short description displayed on category cards in Flutter..."
+                  placeholder="Short description displayed on deck cards in Flutter..."
                   className="w-full p-2.5 rounded-md bg-white border border-zinc-200 text-xs text-zinc-900 placeholder:text-zinc-400 focus:outline-hidden focus:border-party-orange focus:ring-1 focus:ring-party-orange"
                 />
               </div>

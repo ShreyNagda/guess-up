@@ -1,17 +1,17 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:guess_up/models/category.dart';
+import 'package:guess_up/domain/models/deck.dart';
 import 'package:guess_up/services/audio_service.dart';
 import 'package:guess_up/services/storage_service.dart';
 import 'package:guess_up/widgets/bouncy_game_button.dart';
 
 class TrendingDeckScreen extends StatefulWidget {
-  final List<Category> trendingDecks;
-  final Category? initialDeck;
+  final List<Deck> trendingDecks;
+  final Deck? initialDeck;
   final int gameDuration;
   final bool isTeamMode;
   final int teamRounds;
-  final Function(Category selectedDeck) onPlay;
+  final Function(Deck selectedDeck) onPlay;
   final VoidCallback? onDismiss;
 
   const TrendingDeckScreen({
@@ -27,12 +27,12 @@ class TrendingDeckScreen extends StatefulWidget {
 
   static Future<void> show(
     BuildContext context, {
-    required List<Category> trendingDecks,
-    Category? initialDeck,
+    required List<Deck> trendingDecks,
+    Deck? initialDeck,
     required int gameDuration,
     required bool isTeamMode,
     required int teamRounds,
-    required Function(Category selectedDeck) onPlay,
+    required Function(Deck selectedDeck) onPlay,
     VoidCallback? onDismiss,
   }) async {
     await Navigator.of(context).push(
@@ -61,7 +61,7 @@ typedef TrendingDeckModal = TrendingDeckScreen;
 class _TrendingDeckScreenState extends State<TrendingDeckScreen>
     with SingleTickerProviderStateMixin {
   late AnimationController _pulseController;
-  Category? _currentDeck;
+  Deck? _currentDeck;
 
   @override
   void initState() {
@@ -76,7 +76,7 @@ class _TrendingDeckScreenState extends State<TrendingDeckScreen>
 
   void _selectAndRotateDeck() {
     final storage = GameStorageService();
-    List<Category> decks =
+    List<Deck> decks =
         widget.trendingDecks.isNotEmpty ? widget.trendingDecks : [];
     if (decks.isEmpty && widget.initialDeck != null) {
       decks = [widget.initialDeck!];
@@ -315,7 +315,7 @@ class _TrendingDeckScreenState extends State<TrendingDeckScreen>
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 20.0),
                       child: Text(
-                        deck.categoryDescription,
+                        deck.description,
                         textAlign: TextAlign.center,
                         maxLines: 4,
                         overflow: TextOverflow.ellipsis,

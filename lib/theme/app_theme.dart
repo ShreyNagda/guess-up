@@ -366,3 +366,134 @@ class AppTheme {
     );
   }
 }
+
+
+/// Semantic game color tokens that adapt to light/dark theme.
+///
+/// Access via `Theme.of(context).extension<AppGameColors>()!`.
+@immutable
+class AppGameColors extends ThemeExtension<AppGameColors> {
+  /// Surface for the sticky HUD panel at the bottom.
+  final Color hudSurface;
+
+  /// Elevated surface for icon buttons, badges, modal containers.
+  final Color elevatedSurface;
+
+  /// Background for segmented controls, toggle tracks, shuffle button.
+  final Color controlTrackBg;
+
+  /// Background for content containers in modals and onboarding.
+  final Color containerBg;
+
+  /// Subtle border for general UI boundaries.
+  final Color subtleBorder;
+
+  /// Accent-tinted border for icon buttons and accent elements.
+  final Color accentBorder;
+
+  /// Primary readable text color.
+  final Color textPrimary;
+
+  /// Secondary text color (slightly muted).
+  final Color textSecondary;
+
+  /// Muted/hint text color.
+  final Color textMuted;
+
+  /// Primary icon color.
+  final Color iconPrimary;
+
+  /// Accent glow color for selections and highlights.
+  final Color accentGlow;
+
+  const AppGameColors({
+    required this.hudSurface,
+    required this.elevatedSurface,
+    required this.controlTrackBg,
+    required this.containerBg,
+    required this.subtleBorder,
+    required this.accentBorder,
+    required this.textPrimary,
+    required this.textSecondary,
+    required this.textMuted,
+    required this.iconPrimary,
+    required this.accentGlow,
+  });
+
+  /// Light theme color set.
+  static final light = AppGameColors(
+    hudSurface: Colors.white,
+    elevatedSurface: Colors.white,
+    controlTrackBg: const Color(0xFFEFEFEF),
+    containerBg: Colors.white,
+    subtleBorder: Colors.black.withAlpha(20),
+    accentBorder: Colors.black12,
+    textPrimary: AppTheme.lightTextColor,
+    textSecondary: const Color(0xDD000000),
+    textMuted: Colors.black54,
+    iconPrimary: AppTheme.lightAccentColor,
+    accentGlow: AppTheme.lightPrimaryColor,
+  );
+
+  /// Dark theme color set.
+  static final dark = AppGameColors(
+    hudSurface: AppTheme.darkSurfaceColor,
+    elevatedSurface: const Color(0xFF261F47),
+    controlTrackBg: const Color(0xFF26262B),
+    containerBg: const Color(0xFF1E1E28),
+    subtleBorder: Colors.white.withAlpha(25),
+    accentBorder: Colors.amberAccent.withAlpha(120),
+    textPrimary: AppTheme.darkTextColor,
+    textSecondary: Colors.white70,
+    textMuted: Colors.white60,
+    iconPrimary: Colors.amberAccent,
+    accentGlow: Colors.amberAccent,
+  );
+
+  @override
+  AppGameColors copyWith({
+    Color? hudSurface,
+    Color? elevatedSurface,
+    Color? controlTrackBg,
+    Color? containerBg,
+    Color? subtleBorder,
+    Color? accentBorder,
+    Color? textPrimary,
+    Color? textSecondary,
+    Color? textMuted,
+    Color? iconPrimary,
+    Color? accentGlow,
+  }) {
+    return AppGameColors(
+      hudSurface: hudSurface ?? this.hudSurface,
+      elevatedSurface: elevatedSurface ?? this.elevatedSurface,
+      controlTrackBg: controlTrackBg ?? this.controlTrackBg,
+      containerBg: containerBg ?? this.containerBg,
+      subtleBorder: subtleBorder ?? this.subtleBorder,
+      accentBorder: accentBorder ?? this.accentBorder,
+      textPrimary: textPrimary ?? this.textPrimary,
+      textSecondary: textSecondary ?? this.textSecondary,
+      textMuted: textMuted ?? this.textMuted,
+      iconPrimary: iconPrimary ?? this.iconPrimary,
+      accentGlow: accentGlow ?? this.accentGlow,
+    );
+  }
+
+  @override
+  AppGameColors lerp(covariant AppGameColors? other, double t) {
+    if (other == null) return this;
+    return AppGameColors(
+      hudSurface: Color.lerp(hudSurface, other.hudSurface, t)!,
+      elevatedSurface: Color.lerp(elevatedSurface, other.elevatedSurface, t)!,
+      controlTrackBg: Color.lerp(controlTrackBg, other.controlTrackBg, t)!,
+      containerBg: Color.lerp(containerBg, other.containerBg, t)!,
+      subtleBorder: Color.lerp(subtleBorder, other.subtleBorder, t)!,
+      accentBorder: Color.lerp(accentBorder, other.accentBorder, t)!,
+      textPrimary: Color.lerp(textPrimary, other.textPrimary, t)!,
+      textSecondary: Color.lerp(textSecondary, other.textSecondary, t)!,
+      textMuted: Color.lerp(textMuted, other.textMuted, t)!,
+      iconPrimary: Color.lerp(iconPrimary, other.iconPrimary, t)!,
+      accentGlow: Color.lerp(accentGlow, other.accentGlow, t)!,
+    );
+  }
+}

@@ -2,21 +2,31 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     
-    // Decks / Categories collection
-    // Mobile game players & public web have read-only access.
+    // Decks collection:
+    // Mobile game players & web landing have public read access.
     // Writes (create, update, delete) are strictly restricted to authenticated Firebase Admin users.
-    match /categories/{categoryId} {
-      allow read: if true;
-      allow write: if request.auth != null;
-    }
-
-    // Legacy decks collection alias (fallback)
     match /decks/{deckId} {
       allow read: if true;
       allow write: if request.auth != null;
     }
 
-    // Default Deny: Block all read/write access to any other document or collection
+    // Sync metadata (e.g. metadata/deck_versions):
+    // Public read-only for fast offline sync checks (single document fetch).
+    // Writes restricted to authenticated Firebase Admin users in atomic transactions.
+    match /metadata/{metaDoc} {
+      allow read: if true;
+      allow write: if request.auth != null;
+    }
+
+    // Legacy categories collection:
+    // Preserved read-only for older app versions during the 2-week migration safety window.
+    // Writes restricted to authenticated Firebase Admin users.
+    match /categories/{categoryId} {
+      allow read: if true;
+      allow write: if request.auth != null;
+    }
+
+    // Default Deny: Block all other access
     match /{document=**} {
       allow read, write: if false;
     }

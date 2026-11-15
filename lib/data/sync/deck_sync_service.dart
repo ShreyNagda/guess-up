@@ -49,9 +49,9 @@ class DeckSyncService {
   Future<void> bootstrap() async {
     _decksBox ??= await Hive.openBox<DeckHive>(HiveBoxes.decks);
     _appMetaBox ??= await Hive.openBox<dynamic>(HiveBoxes.appMeta);
-    await _migration.migrateIfNeeded();
     await _cooldownStore.init();
     await _bootstrap.seedIfEmpty();
+    await _migration.migrateIfNeeded();
   }
 
   Future<void> maybeScheduledCheck() async {

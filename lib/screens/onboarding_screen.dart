@@ -1,7 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:guess_up/models/category.dart';
+import 'package:guess_up/domain/models/deck.dart';
 import 'package:guess_up/models/team_match_state.dart';
 import 'package:guess_up/screens/game_screen.dart';
 import 'package:guess_up/screens/home_screen.dart';
@@ -14,7 +14,7 @@ import 'package:guess_up/widgets/bouncy_game_button.dart';
 class OnboardingScreen extends StatefulWidget {
   final bool isRevisiting;
   final bool isFirstAppLaunch;
-  final List<Category>? selectedCategories;
+  final List<Deck>? selectedDecks;
   final int? gameTime;
   final TeamMatchState? teamMatchState;
 
@@ -22,7 +22,7 @@ class OnboardingScreen extends StatefulWidget {
     super.key,
     this.isRevisiting = false,
     this.isFirstAppLaunch = false,
-    this.selectedCategories,
+    this.selectedDecks,
     this.gameTime,
     this.teamMatchState,
   });
@@ -70,15 +70,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       return;
     }
 
-    if (widget.selectedCategories != null &&
-        widget.selectedCategories!.isNotEmpty) {
+    if (widget.selectedDecks != null && widget.selectedDecks!.isNotEmpty) {
       final time = widget.gameTime ?? _storageService.gameDuration;
       Navigator.of(context).pushReplacement(
         CupertinoPageRoute(
           builder:
               (_) => GameScreen(
                 time: time,
-                selectedCategories: widget.selectedCategories!,
+                selectedDecks: widget.selectedDecks!,
                 teamMatchState: widget.teamMatchState,
               ),
         ),
@@ -100,7 +99,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         badgeText: "DECK & GAME MODES",
         title: "CHOOSE YOUR FAVORITE DECK",
         description:
-            "Select from dozens of hilarious party decks or build your own custom category! Play Solo or launch intense Team Battles.",
+            "Select from dozens of hilarious party decks or build your own custom deck! Play Solo or launch intense Team Battles.",
         iconEmoji: "🎴",
         themeColor: const Color(0xFFFF9100),
       ),
@@ -124,15 +123,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         badgeText: "TILT & TAP CONTROLS",
         title: "CHOOSE TILT OR TAP TO PLAY",
         description:
-            "Play with Motion or Touch! Tilt phone DOWN for Correct (+1), UP to Pass. Prefer tapping? Switch to Tap Control in Settings (Tap Right for Correct, Tap Left to Pass). You can also adjust Tilt Sensitivity (Low, Normal, High) anytime in Settings!",
+            "Play with Motion or Touch! Change the control mode and tilt sensitivity in Settings.",
         themeColor: const Color(0xFF00E676),
         customGraphic: _buildControlsAndSensitivityDemo(isDark),
       ),
       _OnboardingPageData(
         badgeText: "SHARE SCORECARD",
-        title: "SHARE SCORECARD & CELEBRATE",
+        title: "SCORE STREAKS & SHARE RESULTS",
         description:
-            "Rack up 3+ correct answers for Hot Streaks! At the end of every round, generate and share stylized 9:16 story scorecards directly to Instagram Stories & WhatsApp with one tap.",
+            "Rack up 3+ correct answers for Hot Streaks! Share your scorecard directly from game.",
         themeColor: const Color(0xFFFFEA00),
         customGraphic: _buildScorecardShareDemo(isDark),
       ),
@@ -302,7 +301,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                   ),
                                   child: Center(
                                     child: Text(
-                                      "PREV",
+                                      "BACK",
                                       style: TextStyle(
                                         fontWeight: FontWeight.w900,
                                         fontSize: 11,
@@ -669,36 +668,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             ],
           ),
         ),
-
-        const SizedBox(height: 10),
-
-        // Settings Hint Pill (Tilt Sensitivity & Tap Control)
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            color: Colors.amber.withAlpha(isDark ? 35 : 20),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: Colors.amber.withAlpha(140)),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.tune_rounded, color: Colors.amber, size: 16),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text(
-                  "Tilt Sensitivity (Low/Normal/High) & Control Mode can be changed in Settings",
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    color: isDark ? Colors.amberAccent : Colors.amber.shade900,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            ],
-          ),
-        ),
       ],
     );
   }
@@ -710,11 +679,18 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     required bool isDark,
   }) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: color.withAlpha(isDark ? 35 : 20),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withAlpha(160)),
+        color: color.withAlpha(isDark ? 65 : 45),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: color, width: 2.0),
+        boxShadow: [
+          BoxShadow(
+            color: color.withAlpha(isDark ? 50 : 30),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -722,19 +698,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           Text(
             label,
             style: TextStyle(
-              fontSize: 9,
+              fontSize: 10,
               fontWeight: FontWeight.w900,
               color: color,
-              letterSpacing: 0.5,
+              letterSpacing: 0.8,
             ),
           ),
-          const SizedBox(height: 1),
+          const SizedBox(height: 2),
           Text(
             detail,
             style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-              color: isDark ? Colors.white : Colors.black87,
+              fontSize: 13,
+              fontWeight: FontWeight.w900,
+              color: isDark ? Colors.white : Colors.black,
             ),
           ),
         ],

@@ -6,7 +6,7 @@ import 'package:guess_up/data/local/hive/deck_hive.dart';
 import 'package:guess_up/data/local/hive/hive_boxes.dart';
 import 'package:guess_up/data/mappers/deck_mappers.dart';
 import 'package:guess_up/domain/models/deck.dart';
-import 'package:guess_up/models/schemas/category_entity.dart';
+import 'package:guess_up/data/migration/legacy_category_entity.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 class DeckHiveMigration {

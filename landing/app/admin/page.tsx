@@ -56,40 +56,42 @@ export default function AdminPage() {
   return (
     <div className="min-h-screen bg-slate-50 text-zinc-900 flex flex-col">
       {/* Admin Top Navigation Bar */}
-      <header className="h-14 bg-white border-b border-zinc-200 px-4 sm:px-6 md:px-8 flex items-center justify-between sticky top-0 z-30 shadow-2xs">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-orange-50 border border-orange-200 flex items-center justify-center text-orange-600">
-            <Layers className="w-4 h-4" />
-          </div>
-          <div>
-            <span className="text-sm font-bold text-zinc-900 tracking-tight">
-              Bujho Admin
-            </span>
-            <span className="hidden sm:inline text-xs text-zinc-600 ml-2 font-medium">
-              Deck Management
-            </span>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-3">
-          {currentUser.email && (
-            <div className="flex items-center gap-1.5 text-xs text-zinc-600 font-mono">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" />
-              <span>{currentUser.email}</span>
+      <header className="bg-white border-b border-zinc-200 sticky top-0 z-30 shadow-2xs">
+        <div className="px-4 sm:px-6 md:px-8 h-14 flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-orange-50 border border-orange-200 flex items-center justify-center text-orange-600">
+              <Layers className="w-4 h-4" />
             </div>
-          )}
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="inline-flex items-center gap-1 text-xs text-zinc-600 hover:text-rose-600 px-2.5 py-1 rounded border border-zinc-200 hover:border-rose-200 transition-colors cursor-pointer"
-          >
-            <LogOut className="w-3.5 h-3.5" />
-            <span>Sign out</span>
-          </button>
+            <div>
+              <span className="text-sm font-bold text-zinc-900 tracking-tight">
+                Bujho Admin
+              </span>
+              <span className="hidden sm:inline text-xs text-zinc-500 ml-2 font-medium">
+                Deck Management
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            {currentUser.email && (
+              <div className="flex items-center gap-1.5 text-xs text-zinc-600 font-mono">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" />
+                <span>{currentUser.email}</span>
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="inline-flex items-center gap-1 text-xs text-zinc-600 hover:text-rose-600 px-2.5 py-1 rounded border border-zinc-200 hover:border-rose-200 transition-colors cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Sign out</span>
+            </button>
+          </div>
         </div>
       </header>
 
-      {/* Main Deck Management Content */}
+      {/* Main Single-Deck Management Content */}
       <main className="flex-1 p-4 sm:p-6 md:p-8 overflow-y-auto">
         <DecksManager />
       </main>

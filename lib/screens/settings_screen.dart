@@ -5,10 +5,15 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:guess_up/blocs/theme/theme_cubit.dart';
 import 'package:guess_up/constants/app_info.dart';
+import 'package:guess_up/screens/founding_testers_screen.dart';
 import 'package:guess_up/screens/onboarding_screen.dart';
 import 'package:guess_up/screens/privacy_policy_screen.dart';
 import 'package:guess_up/services/audio_service.dart';
 import 'package:guess_up/services/storage_service.dart';
+import 'package:guess_up/data/bootstrap/deck_asset_bootstrap.dart';
+import 'package:guess_up/data/local/hive/hive_boxes.dart';
+import 'package:guess_up/data/sync/deck_sync_service.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import 'package:guess_up/theme/app_theme.dart';
 import 'package:guess_up/widgets/ambient_background.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -29,16 +34,125 @@ class _SettingsScreenState extends State<SettingsScreen> {
   String _controlMode = 'tilt';
   bool _isInvertedControls = false;
 
+  int _devTapCount = 0;
+  DateTime? _lastSyncCheckTime;
+  bool _isCheckingSync = false;
+
   @override
   void initState() {
     super.initState();
     _setPortraitOnly();
     _loadSettings();
+    _loadLastSyncTime();
   }
 
   void _setPortraitOnly() {
     SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  }
+
+  Future<void> _loadLastSyncTime() async {
+    final metaBox = await Hive.openBox<dynamic>(HiveBoxes.appMeta);
+    final lastMs = metaBox.get(AppMetaKeys.lastFullCheckMs) as int?;
+    if (lastMs != null && mounted) {
+      setState(() {
+        _lastSyncCheckTime = DateTime.fromMillisecondsSinceEpoch(lastMs);
+      });
+    }
+  }
+
+  Future<void> _triggerManualSyncCheck() async {
+    setState(() => _isCheckingSync = true);
+    final syncService = DeckSyncService();
+    final result = await syncService.checkForUpdates(force: true);
+    await _loadLastSyncTime();
+    if (!mounted) return;
+    setState(() => _isCheckingSync = false);
+
+    final String message;
+    if (result.error != null) {
+      message = "Sync check failed: ${result.error}";
+    } else if (result.decksAdded > 0 || result.decksUpdated > 0) {
+      message = "Updated ${result.decksAdded + result.decksUpdated} decks!";
+    } else {
+      message = "All decks are up to date.";
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 3),
+      ),
+    );
+  }
+
+  void _handleVersionTap() {
+    _devTapCount++;
+    if (_devTapCount >= 7) {
+      _devTapCount = 0;
+      _showDevReseedDialog();
+    }
+  }
+
+  void _showDevReseedDialog() {
+    showDialog(
+      context: context,
+      builder:
+          (ctx) => AlertDialog(
+            backgroundColor: const Color(0xFF1E1938),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+            ),
+            title: const Text(
+              "Developer Tools",
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+            content: const Text(
+              "Wipe local deck storage & cooldowns and reseed from bundled data.json?",
+              style: TextStyle(color: Colors.white70, fontSize: 13),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text(
+                  "CANCEL",
+                  style: TextStyle(color: Colors.white54),
+                ),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.amberAccent,
+                  foregroundColor: Colors.black,
+                ),
+                onPressed: () async {
+                  Navigator.of(ctx).pop();
+                  final bootstrap = DeckAssetBootstrap();
+                  await bootstrap.reseedFromAsset();
+                  await _loadLastSyncTime();
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text("Successfully reseeded decks from asset!"),
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+                },
+                child: const Text(
+                  "RESEED DECKS",
+                  style: TextStyle(fontWeight: FontWeight.w900),
+                ),
+              ),
+            ],
+          ),
+    );
+  }
+
+  String _formatDate(DateTime dt) {
+    return "${dt.year}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')} ${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}";
   }
 
   void _loadSettings() {
@@ -466,7 +580,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w600,
-                                  color: textColor.withAlpha(160),
+                                  color:
+                                      isDark
+                                          ? Colors.white.withAlpha(220)
+                                          : const Color(0xFF424242),
                                 ),
                               ),
                             ],
@@ -522,7 +639,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             Icon(
                               CupertinoIcons.chevron_forward,
                               size: 16,
-                              color: textColor.withAlpha(140),
+                              color:
+                                  isDark
+                                      ? Colors.white.withAlpha(220)
+                                      : const Color(0xFF424242),
                             ),
                           ],
                         ),
@@ -577,18 +697,109 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         color: textColor,
                       ),
                     ),
-                    Text(
-                      "Version ${AppInfo.displayVersion}",
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: textColor.withAlpha(140),
-                        fontWeight: FontWeight.bold,
+                    GestureDetector(
+                      onTap: _handleVersionTap,
+                      child: Text(
+                        "Version ${AppInfo.displayVersion}",
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color:
+                              isDark
+                                  ? Colors.white.withAlpha(220)
+                                  : const Color(0xFF424242),
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
                     const SizedBox(height: 8),
                     Text(
                       "Made with ❤️ for charades lovers",
                       style: theme.textTheme.bodySmall?.copyWith(
-                        color: textColor.withAlpha(160),
+                        color:
+                            isDark
+                                ? Colors.white.withAlpha(220)
+                                : const Color(0xFF424242),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color:
+                            isDark
+                                ? Colors.white.withAlpha(8)
+                                : Colors.black.withAlpha(4),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color:
+                              isDark
+                                  ? Colors.white.withAlpha(15)
+                                  : Colors.black.withAlpha(10),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            CupertinoIcons.cloud_download,
+                            color:
+                                isDark
+                                    ? Colors.amberAccent
+                                    : AppTheme.lightPrimaryColor,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  "Deck Library Sync",
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 12,
+                                    color: textColor,
+                                  ),
+                                ),
+                                Text(
+                                  _lastSyncCheckTime != null
+                                      ? "Last checked: ${_formatDate(_lastSyncCheckTime!)}"
+                                      : "Last checked: Never",
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    color:
+                                        isDark
+                                            ? Colors.white.withAlpha(220)
+                                            : const Color(0xFF424242),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          TextButton(
+                            onPressed:
+                                _isCheckingSync
+                                    ? null
+                                    : _triggerManualSyncCheck,
+                            child:
+                                _isCheckingSync
+                                    ? const SizedBox(
+                                      width: 14,
+                                      height: 14,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                    : const Text(
+                                      "Check Now",
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w900,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                          ),
+                        ],
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -624,7 +835,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             Icon(
                               CupertinoIcons.chevron_forward,
                               size: 16,
-                              color: textColor.withAlpha(140),
+                              color:
+                                  isDark
+                                      ? Colors.white.withAlpha(220)
+                                      : const Color(0xFF424242),
                             ),
                           ],
                         ),
@@ -640,7 +854,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         textAlign: TextAlign.center,
                         text: TextSpan(
                           style: theme.textTheme.bodySmall?.copyWith(
-                            color: textColor.withAlpha(130),
+                            color:
+                                isDark
+                                    ? Colors.white.withAlpha(220)
+                                    : const Color(0xFF424242),
                             fontSize: 11,
                           ),
                           children: [
@@ -678,13 +895,102 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
               const SizedBox(height: 28),
 
-              // --- 5. Founding Testers Section ---
+              // --- 5. Founding Testers Navigation Tile ---
               _buildSectionTitle("FOUNDING TESTERS 👑", textColor),
-              _buildFoundingTestersSection(
-                isDark,
-                textColor,
-                borderColor,
-                primaryColor,
+              Container(
+                decoration: BoxDecoration(
+                  color: isDark ? AppTheme.darkSurfaceColor : Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: borderColor, width: 1.5),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withAlpha(isDark ? 50 : 15),
+                      blurRadius: 8,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
+                ),
+                child: InkWell(
+                  onTap: () {
+                    GameAudioEngine().lightImpact();
+                    Navigator.of(context).push(
+                      CupertinoPageRoute(
+                        builder: (_) => const FoundingTestersScreen(),
+                      ),
+                    );
+                  },
+                  borderRadius: BorderRadius.circular(20),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16.0,
+                      vertical: 14.0,
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFFFFD600), Color(0xFFFF9100)],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            ),
+                            shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.amber.withAlpha(80),
+                                blurRadius: 6,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          alignment: Alignment.center,
+                          child: const Text(
+                            "👑",
+                            style: TextStyle(fontSize: 22),
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                "Founding Testers Hall of Fame",
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 14,
+                                  color: textColor,
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                "Meet the squad who helped build Bujho",
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color:
+                                      isDark
+                                          ? Colors.white.withAlpha(220)
+                                          : const Color(0xFF424242),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(
+                          CupertinoIcons.chevron_forward,
+                          size: 18,
+                          color:
+                              isDark
+                                  ? Colors.white.withAlpha(220)
+                                  : const Color(0xFF424242),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
 
               const SizedBox(height: 30),
@@ -701,7 +1007,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       child: Text(
         title,
         style: TextStyle(
-          color: color.withAlpha(160),
+          color: color.withAlpha(220),
           fontWeight: FontWeight.w900,
           fontSize: 12,
           letterSpacing: 1.5,
@@ -829,283 +1135,4 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     );
   }
-
-  Widget _buildFoundingTestersSection(
-    bool isDark,
-    Color textColor,
-    Color borderColor,
-    Color primaryColor,
-  ) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: isDark ? AppTheme.darkSurfaceColor : Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: borderColor, width: 1.5),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: Colors.amber.withAlpha(isDark ? 50 : 30),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  CupertinoIcons.star_fill,
-                  color: Colors.amber,
-                  size: 20,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      "SPECIAL THANKS",
-                      style: TextStyle(
-                        fontWeight: FontWeight.w900,
-                        fontSize: 14,
-                        letterSpacing: 1.2,
-                        color: textColor,
-                      ),
-                    ),
-                    Text(
-                      "Our early champions who tested, broke, and helped shape Bujho!",
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: textColor.withAlpha(150),
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          const Divider(),
-          const SizedBox(height: 10),
-
-          ListView.separated(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: _foundingTesters.length,
-            separatorBuilder: (context, index) => const SizedBox(height: 10),
-            itemBuilder: (context, index) {
-              final tester = _foundingTesters[index];
-              return Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? Colors.white.withAlpha(8)
-                      : Colors.black.withAlpha(4),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: isDark
-                        ? Colors.white.withAlpha(15)
-                        : Colors.black.withAlpha(10),
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    // Avatar Gradient Circle
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: tester.gradient,
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: tester.gradient.first.withAlpha(80),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      child: Center(
-                        child: Text(
-                          "#0${index + 1}",
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w900,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-
-                    // Details
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  tester.name,
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w900,
-                                    fontSize: 14,
-                                    color: textColor,
-                                  ),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: primaryColor.withAlpha(isDark ? 40 : 25),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Text(
-                                  tester.role,
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 9,
-                                    color: primaryColor,
-                                    letterSpacing: 0.5,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 5),
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 4,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 7,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.purple.withAlpha(isDark ? 40 : 20),
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Icon(
-                                      CupertinoIcons.sparkles,
-                                      size: 10,
-                                      color: Colors.purpleAccent,
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      tester.badge,
-                                      style: TextStyle(
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.w700,
-                                        color: isDark
-                                            ? Colors.purpleAccent
-                                            : Colors.purple.shade700,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: textColor.withAlpha(isDark ? 20 : 12),
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: Text(
-                                  tester.favoriteDeck,
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w600,
-                                    color: textColor.withAlpha(180),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
-        ],
-      ),
-    );
-  }
 }
-
-class _FoundingTesterItem {
-  final String name;
-  final String role;
-  final String badge;
-  final String favoriteDeck;
-  final List<Color> gradient;
-
-  const _FoundingTesterItem({
-    required this.name,
-    required this.role,
-    required this.badge,
-    required this.favoriteDeck,
-    required this.gradient,
-  });
-}
-
-const List<_FoundingTesterItem> _foundingTesters = [
-  _FoundingTesterItem(
-    name: "Atharva Patil",
-    role: "Founding Tester #01",
-    badge: "The Game breaker",
-    favoriteDeck: "🏏 Cricket Fever",
-    gradient: [Color(0xFFFF4081), Color(0xFFFF9100)],
-  ),
-  _FoundingTesterItem(
-    name: "Harsh Nagda",
-    role: "Founding Tester #02",
-    badge: "Lead Bug Breaker",
-    favoriteDeck: "🎬 Bollywood Buff",
-    gradient: [Color(0xFF00E5FF), Color(0xFF3D5AFE)],
-  ),
-  _FoundingTesterItem(
-    name: "Siddharth Jain",
-    role: "Founding Tester #03",
-    badge: "Clue Master",
-    favoriteDeck: "🤡 Meme Central",
-    gradient: [Color(0xFFAA00FF), Color(0xFFFF4081)],
-  ),
-  _FoundingTesterItem(
-    name: "Shreshth Vora",
-    role: "Founding Tester #04",
-    badge: "Precision Tilter",
-    favoriteDeck: "🎒 Campus Life",
-    gradient: [Color(0xFF2979FF), Color(0xFFFF9100)],
-  ),
-  _FoundingTesterItem(
-    name: "Kunal Chaudari",
-    role: "Founding Tester #05",
-    badge: "Chaos Specialist",
-    favoriteDeck: "🌶️ Sweet & Spicy",
-    gradient: [Color(0xFF00E676), Color(0xFF00E5FF)],
-  ),
-];

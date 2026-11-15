@@ -6,7 +6,8 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
-import 'package:guess_up/models/category.dart';
+import 'package:guess_up/core/app_config.dart';
+import 'package:guess_up/domain/models/deck.dart';
 import 'package:guess_up/models/team_match_state.dart';
 import 'package:guess_up/screens/game_screen.dart';
 import 'package:guess_up/screens/home_screen.dart';
@@ -20,7 +21,7 @@ import 'package:share_plus/share_plus.dart';
 
 class TeamWinnerScreen extends StatefulWidget {
   final TeamMatchState teamState;
-  final List<Category> selectedCategories;
+  final List<Deck> selectedDecks;
   final int time;
   final Map<String, String>? lastRoundScoreMap;
   final int? lastRoundScore;
@@ -28,7 +29,7 @@ class TeamWinnerScreen extends StatefulWidget {
   const TeamWinnerScreen({
     super.key,
     required this.teamState,
-    required this.selectedCategories,
+    required this.selectedDecks,
     required this.time,
     this.lastRoundScoreMap,
     this.lastRoundScore,
@@ -101,8 +102,8 @@ class _TeamWinnerScreenState extends State<TeamWinnerScreen>
               files: [xFile],
               text:
                   widget.teamState.isTeamMode
-                      ? '🏆 ${widget.teamState.winningTeamOnlyName} won in Bujho! Final Score: ${widget.teamState.teamCyanScore} - ${widget.teamState.teamMagentaScore}'
-                      : '🎉 Scored ${widget.lastRoundScore ?? 0} pts in Bujho!',
+                      ? '🏆 ${widget.teamState.winningTeamOnlyName} won in Bujho! Final Score: ${widget.teamState.teamCyanScore} - ${widget.teamState.teamMagentaScore}\n\nDownload now: ${AppConfig.defaultPlayStoreUrl}'
+                      : '🎉 Scored ${widget.lastRoundScore ?? 0} pts in Bujho!\n\nDownload now: ${AppConfig.defaultPlayStoreUrl}',
             ),
           );
         }
@@ -126,7 +127,7 @@ class _TeamWinnerScreenState extends State<TeamWinnerScreen>
         builder:
             (_) => GameScreen(
               time: 30, // 30-second rapid sudden death showdown!
-              selectedCategories: widget.selectedCategories,
+              selectedDecks: widget.selectedDecks,
               teamMatchState: widget.teamState,
             ),
       ),
@@ -146,7 +147,7 @@ class _TeamWinnerScreenState extends State<TeamWinnerScreen>
         builder:
             (_) => GameScreen(
               time: widget.time,
-              selectedCategories: widget.selectedCategories,
+              selectedDecks: widget.selectedDecks,
               teamMatchState: widget.teamState,
             ),
       ),
@@ -347,6 +348,12 @@ class _TeamWinnerScreenState extends State<TeamWinnerScreen>
                     soloScore: widget.lastRoundScore ?? 0,
                     totalRounds: state.currentRound,
                     scoreMap: widget.lastRoundScoreMap,
+                    deckName:
+                        widget.selectedDecks.isNotEmpty
+                            ? widget.selectedDecks.first.name
+                            : 'Corporate Chaos',
+                    gameModeText: 'Team Battle • ${widget.time}s',
+                    isDark: isDark,
                   ),
                 ),
               ),
@@ -661,7 +668,9 @@ class _TeamWinnerScreenState extends State<TeamWinnerScreen>
                         label: FittedBox(
                           fit: BoxFit.scaleDown,
                           child: Text(
-                            _isSharing ? "GENERATING CARD..." : "SHARE SCORECARD",
+                            _isSharing
+                                ? "GENERATING CARD..."
+                                : "SHARE SCORECARD",
                             maxLines: 1,
                             style: const TextStyle(
                               fontWeight: FontWeight.w900,

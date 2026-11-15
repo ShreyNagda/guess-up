@@ -1,65 +1,66 @@
 import 'dart:math';
 import 'package:guess_up/data/cooldown/cooldown_store.dart';
-import 'package:guess_up/models/category.dart';
+import 'package:guess_up/data/game/session_word_tracker.dart';
+import 'package:guess_up/domain/models/deck.dart';
 import 'package:guess_up/services/storage_service.dart';
 
 class DeckRandomizer {
   static final Random _random = Random();
-  static final Map<String, List<String>> _wordPoolCache = {};
-  static final Map<String, DateTime> _cacheTimestamps = {};
-  static const Duration _cacheDuration = Duration(minutes: 3);
 
   /// Clears the in-memory shuffled word pool cache
-  static void clearWordPoolCache() {
-    _wordPoolCache.clear();
-    _cacheTimestamps.clear();
-  }
+  static void clearWordPoolCache() {}
 
-  /// Async shuffled word generator respecting GameStorageService word cooldowns
+  /// Async shuffled word generator respecting CooldownStore (50 FIFO) and SessionWordTracker
   static Future<List<String>> getShuffledWordsAsync(
-    List<Category> selectedCategories,
-  ) async {
-    if (selectedCategories.isEmpty) return [];
+    List<Deck> selectedDecks, {
+    SessionWordTracker? sessionTracker,
+    CooldownStore? cooldownStore,
+  }) async {
+    if (selectedDecks.isEmpty) return [];
 
-    // Cache key based on sorted selected category IDs
-    final cacheKey = (selectedCategories.map((c) => c.id).toList()..sort())
-        .join(',');
-    final cachedTimestamp = _cacheTimestamps[cacheKey];
-    if (cachedTimestamp != null &&
-        DateTime.now().difference(cachedTimestamp) < _cacheDuration) {
-      final cachedPool = _wordPoolCache[cacheKey];
-      if (cachedPool != null && cachedPool.isNotEmpty) {
-        return List<String>.from(cachedPool)..shuffle(_random);
+    final cooldown = cooldownStore ?? CooldownStore();
+    await cooldown.init();
+
+    final Map<String, List<String>> deckWordPools = {};
+    int maxDeckWordCount = 0;
+
+    for (final deck in selectedDecks) {
+      final deckCooldown = await cooldown.getDeckCooldown(deck.id);
+
+      // 1. Exclude session + cooldown
+      List<String> unplayed = deck.words.where((w) {
+        final norm = CooldownStore().normalizeWord(w);
+        final inSession = sessionTracker?.contains(w) ?? false;
+        final inCooldown = deckCooldown.contains(norm);
+        return !inSession && !inCooldown;
+      }).toList();
+
+      // 2. Per Step 40: If exhausted, reset deck cooldown once and retry while preserving session set
+      if (unplayed.isEmpty) {
+        await cooldown.clearDeckCooldown(deck.id);
+        unplayed = deck.words.where((w) {
+          final inSession = sessionTracker?.contains(w) ?? false;
+          return !inSession;
+        }).toList();
       }
-    }
 
-    final Map<String, List<String>> categoryWordPools = {};
-    int maxCategoryWordCount = 0;
-    final cooldownStore = CooldownStore();
+      // 3. Fallback: if session also exhausts all words, use all normalized deck words
+      final wordsToUse = unplayed.isNotEmpty ? unplayed : deck.words;
 
-    for (final category in selectedCategories) {
-      final cooldown = await cooldownStore.getDeckCooldown(category.id);
-      final unplayed =
-          category.words
-              .where((w) => !cooldown.contains(cooldownStore.normalizeWord(w)))
-              .toList();
-      final wordsToUse = unplayed.isNotEmpty ? unplayed : category.words;
       if (wordsToUse.isNotEmpty) {
         final shuffled = List<String>.from(wordsToUse)..shuffle(_random);
-        categoryWordPools[category.id] = shuffled;
-        if (shuffled.length > maxCategoryWordCount) {
-          maxCategoryWordCount = shuffled.length;
+        deckWordPools[deck.id] = shuffled;
+        if (shuffled.length > maxDeckWordCount) {
+          maxDeckWordCount = shuffled.length;
         }
       }
     }
 
-    if (categoryWordPools.isEmpty) return [];
+    if (deckWordPools.isEmpty) return [];
 
     // Single Deck
-    if (categoryWordPools.length == 1) {
-      final words = categoryWordPools.values.first.toSet().toList();
-      _wordPoolCache[cacheKey] = List<String>.from(words);
-      _cacheTimestamps[cacheKey] = DateTime.now();
+    if (deckWordPools.length == 1) {
+      final words = deckWordPools.values.first.toSet().toList();
       return words;
     }
 
@@ -67,14 +68,15 @@ class DeckRandomizer {
     final List<String> interleavedResult = [];
     final Set<String> seenWords = {};
 
-    for (int step = 0; step < maxCategoryWordCount; step++) {
-      final categoryIds = categoryWordPools.keys.toList()..shuffle(_random);
-      for (final catId in categoryIds) {
-        final pool = categoryWordPools[catId]!;
+    for (int step = 0; step < maxDeckWordCount; step++) {
+      final deckIds = deckWordPools.keys.toList()..shuffle(_random);
+      for (final deckId in deckIds) {
+        final pool = deckWordPools[deckId]!;
         if (step < pool.length) {
           final word = pool[step].trim();
-          if (word.isNotEmpty && !seenWords.contains(word)) {
-            seenWords.add(word);
+          final norm = CooldownStore().normalizeWord(word);
+          if (word.isNotEmpty && !seenWords.contains(norm)) {
+            seenWords.add(norm);
             interleavedResult.add(word);
           }
         }
@@ -91,35 +93,28 @@ class DeckRandomizer {
       }
     }
 
-    _wordPoolCache[cacheKey] = List<String>.from(interleavedResult);
-    _cacheTimestamps[cacheKey] = DateTime.now();
-
     return interleavedResult;
   }
 
-  /// Generates a fairly balanced and randomized word sequence from selected categories.
-  /// Handles single category as well as multi-deck round-robin interleaving.
-  static List<String> getShuffledWords(List<Category> selectedCategories) {
-    if (selectedCategories.isEmpty) return [];
+  /// Synchronous fallback word generator
+  static List<String> getShuffledWords(List<Deck> selectedDecks) {
+    if (selectedDecks.isEmpty) return [];
 
-    // Single Deck: Direct Fisher-Yates Shuffle
-    if (selectedCategories.length == 1) {
-      final words = List<String>.from(selectedCategories.first.words);
+    if (selectedDecks.length == 1) {
+      final words = List<String>.from(selectedDecks.first.words);
       words.shuffle(_random);
       return words.toSet().toList();
     }
 
-    // Multi-Deck: Round-Robin Interleaving with Localized Jitter
-    final Map<String, List<String>> categoryWordPools = {};
-    int maxCategoryWordCount = 0;
+    final Map<String, List<String>> deckWordPools = {};
+    int maxDeckWordCount = 0;
 
-    for (final category in selectedCategories) {
-      if (category.words.isNotEmpty) {
-        final shuffledCategoryWords = List<String>.from(category.words)
-          ..shuffle(_random);
-        categoryWordPools[category.id] = shuffledCategoryWords;
-        if (shuffledCategoryWords.length > maxCategoryWordCount) {
-          maxCategoryWordCount = shuffledCategoryWords.length;
+    for (final deck in selectedDecks) {
+      if (deck.words.isNotEmpty) {
+        final shuffled = List<String>.from(deck.words)..shuffle(_random);
+        deckWordPools[deck.id] = shuffled;
+        if (shuffled.length > maxDeckWordCount) {
+          maxDeckWordCount = shuffled.length;
         }
       }
     }
@@ -127,12 +122,10 @@ class DeckRandomizer {
     final List<String> interleavedResult = [];
     final Set<String> seenWords = {};
 
-    // Round-Robin extraction pass
-    for (int step = 0; step < maxCategoryWordCount; step++) {
-      // Shuffle category IDs for each round-robin pass to randomize deck order
-      final categoryIds = categoryWordPools.keys.toList()..shuffle(_random);
-      for (final catId in categoryIds) {
-        final pool = categoryWordPools[catId]!;
+    for (int step = 0; step < maxDeckWordCount; step++) {
+      final deckIds = deckWordPools.keys.toList()..shuffle(_random);
+      for (final deckId in deckIds) {
+        final pool = deckWordPools[deckId]!;
         if (step < pool.length) {
           final word = pool[step].trim();
           if (word.isNotEmpty && !seenWords.contains(word)) {
@@ -143,7 +136,6 @@ class DeckRandomizer {
       }
     }
 
-    // Apply minor localized jitter swap (window = 3) to keep gameplay spontaneous
     for (int i = 0; i < interleavedResult.length - 1; i++) {
       int j = i + _random.nextInt(min(3, interleavedResult.length - i));
       if (i != j) {
@@ -157,7 +149,7 @@ class DeckRandomizer {
   }
 
   /// Picks a weighted random deck that excludes decks played in the last 2 games.
-  static Category pickWeightedRandomDeck(List<Category> availableDecks) {
+  static Deck pickWeightedRandomDeck(List<Deck> availableDecks) {
     if (availableDecks.isEmpty) {
       throw ArgumentError("availableDecks cannot be empty");
     }
@@ -165,17 +157,14 @@ class DeckRandomizer {
 
     final recentHistory = GameStorageService().getRecentDeckHistory();
 
-    // 1. Strict filter: exclude decks played in the last 2 games
-    List<Category> candidates =
+    List<Deck> candidates =
         availableDecks.where((d) => !recentHistory.contains(d.id)).toList();
 
-    // 2. Soft fallback if strict filter leaves no candidates (e.g. only 2 total decks)
     if (candidates.isEmpty && recentHistory.isNotEmpty) {
       final lastPlayedId = recentHistory.first;
       candidates = availableDecks.where((d) => d.id != lastPlayedId).toList();
     }
 
-    // 3. Absolute fallback
     if (candidates.isEmpty) {
       candidates = List.from(availableDecks);
     }

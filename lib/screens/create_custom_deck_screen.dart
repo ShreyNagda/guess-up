@@ -1,16 +1,19 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:guess_up/models/category.dart';
+import 'package:guess_up/data/local/hive/deck_hive.dart';
+import 'package:guess_up/data/local/hive/hive_boxes.dart';
+import 'package:guess_up/data/mappers/deck_mappers.dart';
+import 'package:guess_up/domain/models/deck.dart';
 import 'package:guess_up/services/audio_service.dart';
-import 'package:guess_up/services/storage_service.dart';
 import 'package:guess_up/theme/app_theme.dart';
 import 'package:guess_up/utils/deck_validation.dart';
 import 'package:guess_up/widgets/ambient_background.dart';
 import 'package:guess_up/widgets/bouncy_game_button.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 
 class CreateCustomDeckScreen extends StatefulWidget {
-  final Category? existingDeck;
+  final Deck? existingDeck;
   const CreateCustomDeckScreen({super.key, this.existingDeck});
 
   @override
@@ -18,7 +21,6 @@ class CreateCustomDeckScreen extends StatefulWidget {
 }
 
 class _CreateCustomDeckScreenState extends State<CreateCustomDeckScreen> {
-  final GameStorageService _storageService = GameStorageService();
   final GameAudioEngine _audioEngine = GameAudioEngine();
 
   final TextEditingController _titleController = TextEditingController();
@@ -80,15 +82,8 @@ class _CreateCustomDeckScreenState extends State<CreateCustomDeckScreen> {
     if (widget.existingDeck != null) {
       _titleController.text = widget.existingDeck!.name;
       _selectedIcon = widget.existingDeck!.icon;
-      final gradientList = widget.existingDeck!.gradient;
-      if (gradientList.isNotEmpty) {
-        _startColorHex = gradientList.first;
-        _endColorHex =
-            gradientList.length > 1 ? gradientList[1] : gradientList.first;
-      } else {
-        _startColorHex = widget.existingDeck!.mainColorHex;
-        _endColorHex = widget.existingDeck!.gradientEndColorHex;
-      }
+      _startColorHex = widget.existingDeck!.mainColorHex;
+      _endColorHex = widget.existingDeck!.gradientEndColorHex;
       _words = List.from(widget.existingDeck!.words);
       _wordsInputController.text = _words.join('\n');
     }
@@ -164,23 +159,33 @@ class _CreateCustomDeckScreenState extends State<CreateCustomDeckScreen> {
       return;
     }
 
-    final slug = title
-        .toLowerCase()
-        .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
-        .replaceAll(RegExp(r'^-+|-+$'), '');
-    final deckId =
-        widget.existingDeck?.id ??
-        'custom_${slug.isNotEmpty ? slug : DateTime.now().millisecondsSinceEpoch}';
+    final slug = Deck.slugify(title);
+    final rawId = widget.existingDeck?.id ?? (slug.isNotEmpty ? slug : 'deck-${DateTime.now().millisecondsSinceEpoch}');
+    final deckId = Deck.deckIdPattern.hasMatch(rawId) ? rawId : 'custom-${DateTime.now().millisecondsSinceEpoch}';
 
-    final deck = Category(
+    final deck = Deck(
       id: deckId,
       name: title,
+      description: "",
       icon: _selectedIcon.trim().isNotEmpty ? _selectedIcon.trim() : "🎴",
+      gradient: DeckGradient(
+        type: GradientType.linear,
+        begin: 'topLeft',
+        end: 'bottomRight',
+        colors: [
+          DeckMapper.hexToArgb(_startColorHex),
+          DeckMapper.hexToArgb(_endColorHex),
+        ],
+      ),
+      isAvailable: true,
+      isTrending: false,
+      sortOrder: 0,
       words: _words,
-      gradient: [_startColorHex, _endColorHex],
+      version: widget.existingDeck?.version ?? 1,
     );
 
-    await _storageService.saveCustomDeck(deck);
+    final decksBox = await Hive.openBox<DeckHive>(HiveBoxes.decks);
+    await decksBox.put(deck.id, DeckMapper.toHive(deck));
     if (!mounted) return;
     Navigator.of(context).pop(true);
   }

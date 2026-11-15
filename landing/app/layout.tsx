@@ -21,7 +21,7 @@ const lilitaOne = Lilita_One({
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: "Bujho – The Desi Charades & Offline Party Game | Android Party Game",
+  title: "Bujho - The Desi Charades & Offline Party Game | Android Party Game",
   description:
     "Bujho is India's favorite desi charades and offline party game. Put phone on forehead, guess Bollywood movies, cricket, food & desi memes, and tilt to score. 100% free, works offline, no ads.",
   applicationName: "Bujho",

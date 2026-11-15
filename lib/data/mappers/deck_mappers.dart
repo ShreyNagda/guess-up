@@ -31,8 +31,9 @@ class DeckMapper {
   }
 
   // Caller must set updatedAt using serverTimestamp().
-  static Map<String, dynamic> toFirestore(Deck deck, {required int version}) {
+  static Map<String, dynamic> toFirestore(Deck deck, {int? version}) {
     final words = Deck.normalizeWords(deck.words);
+    final targetVersion = version ?? deck.version;
 
     return {
       'name': deck.name,
@@ -42,7 +43,7 @@ class DeckMapper {
         'type': deck.gradient.type.name,
         'begin': deck.gradient.begin,
         'end': deck.gradient.end,
-        'colors': deck.gradient.colors.map(_argbToHex).toList(),
+        'colors': deck.gradient.colors.map(argbToHex).toList(),
         'stops': deck.gradient.stops,
       },
       'isAvailable': deck.isAvailable,
@@ -50,7 +51,7 @@ class DeckMapper {
       'sortOrder': deck.sortOrder,
       'words': words,
       'wordsCount': words.length,
-      'version': version,
+      'version': targetVersion,
     };
   }
 
@@ -89,7 +90,7 @@ class DeckMapper {
         'type': deck.gradient.type.name,
         'begin': deck.gradient.begin,
         'end': deck.gradient.end,
-        'colors': deck.gradient.colors.map(_argbToHex).toList(),
+        'colors': deck.gradient.colors.map(argbToHex).toList(),
         'stops': deck.gradient.stops,
       },
       isAvailable: deck.isAvailable,
@@ -105,7 +106,7 @@ class DeckMapper {
   static DeckGradient _parseGradientFromFirestore(dynamic raw) {
     if (raw is List) {
       // Backward compatibility: legacy gradient list from Firestore.
-      final colors = raw.map(_hexToArgb).toList();
+      final colors = raw.map(hexToArgb).toList();
       return DeckGradient(colors: colors);
     }
 
@@ -133,7 +134,7 @@ class DeckMapper {
     final rawColors = map['colors'];
     final List<int> colors;
     if (rawColors is List && rawColors.isNotEmpty) {
-      colors = rawColors.map(_hexToArgb).toList();
+      colors = rawColors.map(hexToArgb).toList();
     } else {
       colors = const [0xFFFFD600, 0xFFFF8F00];
     }
@@ -178,7 +179,7 @@ class DeckMapper {
     return int.tryParse(input.toString());
   }
 
-  static int _hexToArgb(dynamic input) {
+  static int hexToArgb(dynamic input) {
     final value = input?.toString() ?? '';
     if (!_hexColorPattern.hasMatch(value)) {
       throw FormatException(
@@ -193,7 +194,7 @@ class DeckMapper {
     return int.parse(raw, radix: 16);
   }
 
-  static String _argbToHex(int argb) {
+  static String argbToHex(int argb) {
     final hex = argb.toRadixString(16).padLeft(8, '0').toUpperCase();
     return '#$hex';
   }

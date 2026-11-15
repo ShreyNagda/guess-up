@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:guess_up/data/local/hive/deck_hive.dart';
-import 'package:guess_up/models/category.dart';
-import 'package:guess_up/models/schemas/category_entity.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 class GameStorageService {
@@ -10,11 +8,9 @@ class GameStorageService {
   GameStorageService._internal();
 
   static const String _settingsBoxName = 'settings_box';
-  static const String _customDecksBoxName = 'custom_decks_box';
   static const String _wordHistoryBoxName = 'word_history_box';
 
   late Box _settingsBox;
-  late Box<CategoryEntity> _customDecksBox;
   late Box _wordHistoryBox;
   bool _isInitialized = false;
 
@@ -22,15 +18,11 @@ class GameStorageService {
     if (_isInitialized) return;
     await Hive.initFlutter();
 
-    if (!Hive.isAdapterRegistered(1)) {
-      Hive.registerAdapter(CategoryEntityAdapter());
-    }
     if (!Hive.isAdapterRegistered(DeckHiveAdapter.adapterTypeId)) {
       Hive.registerAdapter(DeckHiveAdapter());
     }
 
     _settingsBox = await Hive.openBox(_settingsBoxName);
-    _customDecksBox = await Hive.openBox<CategoryEntity>(_customDecksBoxName);
     _wordHistoryBox = await Hive.openBox(_wordHistoryBoxName);
 
     _isInitialized = true;
@@ -191,46 +183,37 @@ class GameStorageService {
     await _settingsBox.put('themeMode', str);
   }
 
-  // --- Category Accessors & Storage ---
-  List<Category> getCustomDecks() {
-    return _customDecksBox.values
-        .map<Category>((entity) => entity.toCategory())
-        .toList();
-  }
-
-  List<String> getLastCategoryIds() {
-    final ids = _settingsBox.get('lastCategoryIds');
+  // --- Deck Accessors & History ---
+  List<String> getLastDeckIds() {
+    final ids =
+        _settingsBox.get('last_deck_ids') ??
+        _settingsBox.get('lastCategoryIds');
     if (ids is List) {
       return ids.map((e) => e.toString()).toList();
     }
     return [];
   }
 
-  Future<void> saveLastCategoryIds(List<String> ids) async {
-    await _settingsBox.put('lastCategoryIds', ids);
+  Future<void> saveLastDeckIds(List<String> ids) async {
+    await _settingsBox.put('last_deck_ids', ids);
   }
 
-  Future<void> setLastCategoryIds(List<String> ids) async {
-    await saveLastCategoryIds(ids);
+  Future<void> setLastDeckIds(List<String> ids) async {
+    await saveLastDeckIds(ids);
   }
 
   Future<void> setLastDeckId(String id) async {
-    await saveLastCategoryIds([id]);
+    await saveLastDeckIds([id]);
   }
 
-  Future<void> saveCustomDeck(Category deck) async {
-    final entity = CategoryEntity.fromCategory(deck);
-    await _customDecksBox.put(deck.id, entity);
-  }
-
-  Future<void> deleteCustomDeck(String id) async {
-    await _customDecksBox.delete(id);
-    await _wordHistoryBox.delete('word_history_$id');
-  }
+  // Deprecated backward-compatibility aliases
+  List<String> getLastCategoryIds() => getLastDeckIds();
+  Future<void> saveLastCategoryIds(List<String> ids) => saveLastDeckIds(ids);
+  Future<void> setLastCategoryIds(List<String> ids) => setLastDeckIds(ids);
 
   // --- Word History Cooldown Operations ---
-  List<String> getWordCooldown(String categoryId) {
-    final list = _wordHistoryBox.get('word_history_$categoryId');
+  List<String> getWordCooldown(String deckId) {
+    final list = _wordHistoryBox.get('word_history_$deckId');
     if (list is List) {
       return list.map((e) => e.toString()).toList();
     }
@@ -238,10 +221,10 @@ class GameStorageService {
   }
 
   Future<void> saveWordCooldown(
-    String categoryId,
+    String deckId,
     List<String> cooldownQueue,
   ) async {
-    await _wordHistoryBox.put('word_history_$categoryId', cooldownQueue);
+    await _wordHistoryBox.put('word_history_$deckId', cooldownQueue);
   }
 
   // --- Recent Deck Cooldown Operations (2 Games Memory) ---
@@ -262,4 +245,36 @@ class GameStorageService {
     }
     await _settingsBox.put('recentDeckHistory', current);
   }
+
+  // --- Favorites Operations (US English Standard) ---
+  List<String> getFavoriteDeckIds() {
+    final list =
+        _settingsBox.get('favoriteDeckIds') ??
+        _settingsBox.get('favouriteDeckIds');
+    if (list is List) {
+      return list.map((e) => e.toString()).toList();
+    }
+    return [];
+  }
+
+  Future<void> toggleFavoriteDeck(String deckId) async {
+    final current = getFavoriteDeckIds().toSet();
+    if (current.contains(deckId)) {
+      current.remove(deckId);
+    } else {
+      current.add(deckId);
+    }
+    final list = current.toList();
+    await _settingsBox.put('favoriteDeckIds', list);
+    await _settingsBox.put('favouriteDeckIds', list);
+  }
+
+  bool isFavoriteDeck(String deckId) {
+    return getFavoriteDeckIds().contains(deckId);
+  }
+
+  // Backward-compatibility aliases
+  List<String> getFavouriteDeckIds() => getFavoriteDeckIds();
+  Future<void> toggleFavouriteDeck(String deckId) => toggleFavoriteDeck(deckId);
+  bool isFavouriteDeck(String deckId) => isFavoriteDeck(deckId);
 }

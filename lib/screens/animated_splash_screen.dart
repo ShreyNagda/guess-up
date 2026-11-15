@@ -5,12 +5,16 @@ import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'package:guess_up/constants/app_info.dart';
 import 'package:guess_up/screens/home_screen.dart';
 import 'package:guess_up/screens/onboarding_screen.dart';
-import 'package:guess_up/services/category_service.dart';
+import 'package:guess_up/data/bootstrap/deck_asset_bootstrap.dart';
+import 'package:guess_up/data/local/hive/deck_hive.dart';
+import 'package:guess_up/data/local/hive/hive_boxes.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import 'package:guess_up/services/audio_service.dart';
 import 'package:guess_up/services/storage_service.dart';
 import 'package:guess_up/theme/app_theme.dart';
 import 'package:guess_up/widgets/ambient_background.dart';
 import 'package:guess_up/widgets/custom_page_route.dart';
+import 'package:guess_up/widgets/three_dot_loader.dart';
 
 class AnimatedSplashScreen extends StatefulWidget {
   const AnimatedSplashScreen({super.key});
@@ -26,33 +30,39 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
   late Animation<double> _fadeAnimation;
   late Animation<double> _slideAnimation;
 
-  double _loadingProgress = 0.0;
   String _statusText = "INITIALIZING...";
   bool _isInitializationComplete = false;
 
   @override
   void initState() {
     super.initState();
-    _setTransparentStatusBar();
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
 
-    // Smooth, cinematic 900ms controller with physics-inspired easing
+    // 900ms smooth, physics-inspired entrance animation
     _animController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 900),
     );
 
+    // Elastic bounce overshoot for playful party vibe
+    final bounceCurve = CurvedAnimation(
+      parent: _animController,
+      curve: Curves.easeOutBack,
+    );
+
+    // Smooth cubic curve for fade and slide
     final smoothCurve = CurvedAnimation(
       parent: _animController,
       curve: Curves.easeOutCubic,
     );
 
-    // Buttery smooth scale: gentle entrance from 0.88 to 1.0
-    _scaleAnimation = Tween<double>(begin: 0.88, end: 1.0).animate(smoothCurve);
+    // Gentle scale entrance from 0.78 to 1.0
+    _scaleAnimation = Tween<double>(begin: 0.78, end: 1.0).animate(bounceCurve);
 
     // Silky fade in from 0.0 to 1.0
     _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(smoothCurve);
 
-    // Elegant vertical rise by 24px
+    // Vertical rise by 24px
     _slideAnimation = Tween<double>(begin: 24.0, end: 0.0).animate(smoothCurve);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -62,51 +72,51 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
     });
   }
 
-  void _setTransparentStatusBar() {
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-    SystemChrome.setSystemUIOverlayStyle(
-      const SystemUiOverlayStyle(
-        statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.light,
-        statusBarBrightness: Brightness.dark,
-        systemNavigationBarColor: Colors.transparent,
-      ),
-    );
-  }
-
   Future<void> _startLoadingSequence() async {
-    _updateProgress(0.2, "INITIALIZING...");
+    final startTime = DateTime.now();
 
     try {
       final storageService = GameStorageService();
-      await storageService.init();
-
-      _updateProgress(0.5, "LOADING AUDIO & STORAGE...");
-
+      final bootstrap = DeckAssetBootstrap();
       final audioEngine = GameAudioEngine();
-      await audioEngine.init();
 
-      _updateProgress(0.75, "SYNCING CATEGORIES...");
+      // Step 1: Let the entrance animation establish smoothly (350ms)
+      await Future.delayed(const Duration(milliseconds: 350));
+      _updateStatus("PREPARING DECKS...");
 
-      final categoryService = CategoryService();
-      await categoryService.getAllCategories();
+      // Step 2: Initialize game services & verify Hive boxes
+      await Future.wait([
+        storageService.init(),
+        Hive.openBox<DeckHive>(HiveBoxes.decks),
+        audioEngine.init(),
+      ]);
 
-      _updateProgress(1.0, "READY!");
-      await Future.delayed(const Duration(milliseconds: 250));
+      // Seed local deck assets if empty
+      await bootstrap.seedIfEmpty();
+
+      // Step 3: Transition to READY status
+      await Future.delayed(const Duration(milliseconds: 350));
+      _updateStatus("READY!");
+
+      // Ensure minimum display duration so the splash experience feels deliberate and polished
+      final elapsed = DateTime.now().difference(startTime);
+      const minDisplayDuration = Duration(milliseconds: 1800);
+      if (elapsed < minDisplayDuration) {
+        await Future.delayed(minDisplayDuration - elapsed);
+      }
 
       _navigateToHome(storageService);
     } catch (e) {
-      debugPrint("Initialization warning: $e");
-      _updateProgress(1.0, "READY!");
-      await Future.delayed(const Duration(milliseconds: 200));
+      debugPrint("Initialization notice: $e");
+      _updateStatus("READY!");
+      await Future.delayed(const Duration(milliseconds: 400));
       _navigateToHome(GameStorageService());
     }
   }
 
-  void _updateProgress(double progress, String status) {
+  void _updateStatus(String status) {
     if (mounted) {
       setState(() {
-        _loadingProgress = progress;
         _statusText = status;
       });
     }
@@ -123,9 +133,9 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
         ),
       );
     } else {
-      Navigator.of(
-        context,
-      ).pushReplacement(CustomPageRoute(builder: (_) => const HomeScreen()));
+      Navigator.of(context).pushReplacement(
+        CustomPageRoute(builder: (_) => const HomeScreen()),
+      );
     }
   }
 
@@ -139,220 +149,252 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return Scaffold(
-      backgroundColor:
-          isDark ? const Color(0xFF0E0C1C) : const Color(0xFF130E26),
-      body: AmbientBackground(
-        ambientColor: const Color(0xFFFFB700),
-        child: SafeArea(
-          child: Column(
-            children: [
-              const Spacer(flex: 3),
+    final scaffoldBg = isDark
+        ? AppTheme.darkScaffoldBackground
+        : AppTheme.lightScaffoldBackground;
 
-              // Smooth, Cinematic Logo & Title Emblem
-              FadeTransition(
-                opacity: _fadeAnimation,
-                child: AnimatedBuilder(
-                  animation: _animController,
-                  builder: (context, child) {
-                    return Transform.translate(
-                      offset: Offset(0, _slideAnimation.value),
-                      child: Transform.scale(
-                        scale: _scaleAnimation.value,
-                        child: child,
-                      ),
-                    );
-                  },
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      // Polished App Emblem with Layered Amber-Orange Glow
-                      Container(
-                        width: 96,
-                        height: 96,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(26),
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFFFFEA00), Color(0xFFFF6B00)],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(0xFFFF9100).withAlpha(115),
-                              blurRadius: 32,
-                              spreadRadius: 2,
-                              offset: const Offset(0, 6),
-                            ),
-                            BoxShadow(
-                              color: Colors.black.withAlpha(120),
-                              blurRadius: 16,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
+    final ambientColor =
+        isDark ? const Color(0xFFFFB700) : const Color(0xFFFF9100);
+
+    final dotColor =
+        isDark ? const Color(0xFFFFEA00) : const Color(0xFFD97706);
+
+    final statusTextColor =
+        isDark ? Colors.white.withAlpha(210) : const Color(0xFF374151);
+
+    final versionTextColor =
+        isDark ? Colors.white.withAlpha(80) : const Color(0xFF9CA3AF);
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+        statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
+        systemNavigationBarColor: Colors.transparent,
+        systemNavigationBarIconBrightness:
+            isDark ? Brightness.light : Brightness.dark,
+      ),
+      child: Scaffold(
+        backgroundColor: scaffoldBg,
+        body: AmbientBackground(
+          ambientColor: ambientColor,
+          child: SafeArea(
+            child: Column(
+              children: [
+                const Spacer(flex: 3),
+
+                // Smooth, Cinematic Logo & Title Emblem
+                FadeTransition(
+                  opacity: _fadeAnimation,
+                  child: AnimatedBuilder(
+                    animation: _animController,
+                    builder: (context, child) {
+                      return Transform.translate(
+                        offset: Offset(0, _slideAnimation.value),
+                        child: Transform.scale(
+                          scale: _scaleAnimation.value,
+                          child: child,
                         ),
-                        padding: const EdgeInsets.all(3),
-                        child: Container(
+                      );
+                    },
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // Polished App Emblem
+                        Container(
+                          width: 96,
+                          height: 96,
                           decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(23),
-                            color: const Color(0xFF130E26),
+                            borderRadius: BorderRadius.circular(26),
+                            gradient: LinearGradient(
+                              colors: isDark
+                                  ? const [
+                                      Color(0xFFFFEA00),
+                                      Color(0xFFFF6B00),
+                                    ]
+                                  : const [
+                                      Color(0xFFFFB700),
+                                      Color(0xFFFF6D00),
+                                    ],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: isDark
+                                    ? const Color(0xFFFF9100).withAlpha(120)
+                                    : const Color(0xFFFF9100).withAlpha(80),
+                                blurRadius: isDark ? 32 : 24,
+                                spreadRadius: isDark ? 2 : 1,
+                                offset: const Offset(0, 6),
+                              ),
+                              BoxShadow(
+                                color: isDark
+                                    ? Colors.black.withAlpha(120)
+                                    : const Color(0xFF1E1938).withAlpha(35),
+                                blurRadius: 16,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
                           ),
-                          padding: const EdgeInsets.all(12),
-                          child: Image.asset(
-                            'assets/images/bujho-splash-icon.png',
-                            fit: BoxFit.contain,
+                          padding: const EdgeInsets.all(3.5),
+                          child: Container(
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(23),
+                              color: isDark
+                                  ? const Color(0xFF130E26)
+                                  : Colors.white,
+                            ),
+                            padding: const EdgeInsets.all(12),
+                            child: Image.asset(
+                              'assets/images/bujho-splash-icon.png',
+                              fit: BoxFit.contain,
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 24),
+                        const SizedBox(height: 24),
 
-                      // Golden Arcade Title
-                      ShaderMask(
-                        shaderCallback: (bounds) => const LinearGradient(
-                          colors: [
-                            Color(0xFFFFFFFF),
-                            Color(0xFFFFEA00),
-                            Color(0xFFFF8A00),
+                        // ARCADE TITLE (High contrast in both Light & Dark modes)
+                        ShaderMask(
+                          shaderCallback: (bounds) => LinearGradient(
+                            colors: isDark
+                                ? const [
+                                    Color(0xFFFFFFFF),
+                                    Color(0xFFFFEA00),
+                                    Color(0xFFFF9100),
+                                  ]
+                                : const [
+                                    Color(0xFF1E1938), // Charcoal Indigo
+                                    Color(0xFF92400E), // Rich Spicy Russet
+                                    Color(0xFFD97706), // Radiant Amber Gold
+                                  ],
+                            stops: const [0.0, 0.45, 1.0],
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                          ).createShader(bounds),
+                          child: const Text(
+                            "BUJHO",
+                            style: TextStyle(
+                              fontFamily: AppTheme.fontFamily,
+                              fontSize: 52,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 4.0,
+                              color: Colors.white, // Masked by ShaderMask
+                              height: 1.0,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+
+                        // Refined Dual-script Subtitle
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              "बुझो",
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
+                                color: isDark
+                                    ? const Color(0xFFFFD600)
+                                    : const Color(0xFFB45309),
+                                letterSpacing: 1.5,
+                              ),
+                            ),
+                            Container(
+                              margin:
+                                  const EdgeInsets.symmetric(horizontal: 10),
+                              width: 4,
+                              height: 4,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: isDark
+                                    ? Colors.white38
+                                    : const Color(0xFF9CA3AF),
+                              ),
+                            ),
+                            Text(
+                              "DESI PARTY CHARADES",
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 2.8,
+                                color: isDark
+                                    ? Colors.white70
+                                    : const Color(0xFF4B5563),
+                              ),
+                            ),
                           ],
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                        ).createShader(bounds),
-                        child: const Text(
-                          "BUJHO",
-                          style: TextStyle(
-                            fontFamily: AppTheme.fontFamily,
-                            fontSize: 46,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 4.0,
-                            color: Colors.white,
-                            height: 1.0,
-                          ),
                         ),
-                      ),
-                      const SizedBox(height: 10),
-
-                      // Refined Dual-script Subtitle
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Text(
-                            "बुझो",
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFFFFD600),
-                              letterSpacing: 1.5,
-                            ),
-                          ),
-                          Container(
-                            margin: const EdgeInsets.symmetric(horizontal: 8),
-                            width: 3.5,
-                            height: 3.5,
-                            decoration: const BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: Colors.white38,
-                            ),
-                          ),
-                          const Text(
-                            "DESI PARTY CHARADES",
-                            style: TextStyle(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 2.8,
-                              color: Colors.white70,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-              ),
 
-              const Spacer(flex: 3),
+                const Spacer(flex: 3),
 
-              // Minimalist, Sleek Capsule Progress Bar
-              FadeTransition(
-                opacity: _fadeAnimation,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 52),
-                  child: Column(
-                    children: [
-                      // 6px Glowing Progress Track
-                      Container(
-                        height: 6,
-                        decoration: BoxDecoration(
-                          color: Colors.white.withAlpha(20),
-                          borderRadius: BorderRadius.circular(10),
+                // Animated Three-Dot Pulsing Loader with dynamic status label
+                FadeTransition(
+                  opacity: _fadeAnimation,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 40),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // Three-Dot Loader pulses continuously without resetting
+                        ThreeDotLoader(
+                          embedded: true,
+                          color: dotColor,
                         ),
-                        child: TweenAnimationBuilder<double>(
-                          tween: Tween<double>(begin: 0, end: _loadingProgress),
-                          duration: const Duration(milliseconds: 300),
-                          curve: Curves.easeOutCubic,
-                          builder: (context, value, child) {
-                            return LayoutBuilder(
-                              builder: (context, constraints) {
-                                return Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: Container(
-                                    width: constraints.maxWidth *
-                                        value.clamp(0.0, 1.0),
-                                    decoration: BoxDecoration(
-                                      gradient: const LinearGradient(
-                                        colors: [
-                                          Color(0xFFFFEA00),
-                                          Color(0xFFFF6B00),
-                                        ],
-                                      ),
-                                      borderRadius: BorderRadius.circular(10),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: const Color(
-                                            0xFFFF9100,
-                                          ).withAlpha(150),
-                                          blurRadius: 8,
-                                          spreadRadius: 1,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                );
-                              },
+                        const SizedBox(height: 18),
+
+                        // AnimatedSwitcher smoothly cross-fades the status label text only
+                        AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 250),
+                          transitionBuilder: (child, animation) {
+                            return FadeTransition(
+                              opacity: animation,
+                              child: SlideTransition(
+                                position: Tween<Offset>(
+                                  begin: const Offset(0.0, 0.25),
+                                  end: Offset.zero,
+                                ).animate(animation),
+                                child: child,
+                              ),
                             );
                           },
+                          child: Text(
+                            _statusText.toUpperCase(),
+                            key: ValueKey<String>(_statusText),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 2.2,
+                              color: statusTextColor,
+                            ),
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 14),
+                        const SizedBox(height: 20),
 
-                      // Status Text
-                      Text(
-                        _statusText,
-                        style: TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white.withAlpha(140),
-                          letterSpacing: 1.8,
+                        // Version Caption
+                        Text(
+                          "v${AppInfo.displayVersion}",
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: 1.5,
+                            color: versionTextColor,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 12),
-
-                      // Version Caption
-                      Text(
-                        "v${AppInfo.displayVersion}",
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: 1.5,
-                          color: Colors.white.withAlpha(60),
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-              ),
 
-              const SizedBox(height: 32),
-            ],
+                const SizedBox(height: 32),
+              ],
+            ),
           ),
         ),
       ),

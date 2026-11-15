@@ -4,9 +4,19 @@ import 'package:hive_flutter/hive_flutter.dart';
 
 class CooldownStore {
   Box<dynamic>? _cooldownBox;
+  final Map<String, List<String>> _inMemoryFallback = {};
 
   Future<void> init() async {
-    _cooldownBox ??= await Hive.openBox<dynamic>(HiveBoxes.cooldowns);
+    try {
+      if (Hive.isBoxOpen(HiveBoxes.cooldowns)) {
+        _cooldownBox = Hive.box<dynamic>(HiveBoxes.cooldowns);
+      } else {
+        _cooldownBox = await Hive.openBox<dynamic>(HiveBoxes.cooldowns);
+      }
+    } catch (_) {
+      // In-memory fallback if Hive is uninitialized (e.g. unit tests)
+      _cooldownBox = null;
+    }
   }
 
   String normalizeWord(String word) {
@@ -15,6 +25,9 @@ class CooldownStore {
 
   Future<List<String>> getDeckCooldown(String deckId) async {
     await init();
+    if (_cooldownBox == null) {
+      return List<String>.from(_inMemoryFallback[deckId] ?? const []);
+    }
     final raw = _cooldownBox!.get(deckId);
     if (raw is! List) return const <String>[];
 
@@ -37,17 +50,29 @@ class CooldownStore {
     }
 
     final capped = _capFifo(queue, AppConfig.cooldownCapacityPerDeck);
-    await _cooldownBox!.put(deckId, capped);
+    if (_cooldownBox == null) {
+      _inMemoryFallback[deckId] = capped;
+    } else {
+      await _cooldownBox!.put(deckId, capped);
+    }
   }
 
   Future<void> clearDeckCooldown(String deckId) async {
     await init();
-    await _cooldownBox!.delete(deckId);
+    if (_cooldownBox == null) {
+      _inMemoryFallback.remove(deckId);
+    } else {
+      await _cooldownBox!.delete(deckId);
+    }
   }
 
   Future<void> clearAll() async {
     await init();
-    await _cooldownBox!.clear();
+    if (_cooldownBox == null) {
+      _inMemoryFallback.clear();
+    } else {
+      await _cooldownBox!.clear();
+    }
   }
 
   List<String> _capFifo(List<String> values, int capacity) {

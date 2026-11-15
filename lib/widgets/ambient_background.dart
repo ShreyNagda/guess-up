@@ -200,11 +200,21 @@ class _ArcadeGridPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    // Fades out stripes towards the center so the card content has clean, high-contrast breathing room
+    final rect = Offset.zero & size;
     final paint = Paint()
-      ..color = (isDark ? Colors.white : Colors.black).withAlpha(isDark ? 8 : 12)
-      ..strokeWidth = 1.2;
+      ..strokeWidth = 1.0
+      ..shader = RadialGradient(
+        center: Alignment.center,
+        radius: 0.85,
+        colors: [
+          (isDark ? Colors.white : Colors.black).withAlpha(isDark ? 2 : 3), // Calm, faded in center
+          (isDark ? Colors.white : Colors.black).withAlpha(isDark ? 6 : 9), // Subtle arcade texture at edges
+        ],
+        stops: const [0.0, 1.0],
+      ).createShader(rect);
 
-    const double step = 28.0;
+    const double step = 32.0;
     for (double i = -size.height; i < size.width + size.height; i += step) {
       canvas.drawLine(
         Offset(i, 0),
@@ -215,5 +225,6 @@ class _ArcadeGridPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _ArcadeGridPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _ArcadeGridPainter oldDelegate) =>
+      isDark != oldDelegate.isDark;
 }

@@ -11,6 +11,8 @@ import 'package:hive_flutter/hive_flutter.dart';
 
 class DeckAssetBootstrap {
   static const String _assetPath = 'assets/data/data.json';
+  static const String _assetPathFallback = 'assets/data.json';
+  static const String _bundledDataVersionKey = 'bundled_data_v3_reseeded';
 
   Box<DeckHive>? _decksBox;
   Box<dynamic>? _appMetaBox;
@@ -22,44 +24,92 @@ class DeckAssetBootstrap {
     _cooldownsBox ??= await Hive.openBox<dynamic>(HiveBoxes.cooldowns);
   }
 
-  Future<void> seedIfEmpty() async {
+  Future<void> seedIfEmpty({bool force = false}) async {
     await _initBoxes();
 
-    if (_decksBox!.isNotEmpty) {
+    final hasSeeded = _appMetaBox!.get(_bundledDataVersionKey) == true;
+
+    // If box already has decks and data.json v3 has been seeded, skip unless forced
+    if (_decksBox!.isNotEmpty && hasSeeded && !force) {
       return;
     }
 
-    final raw = await rootBundle.loadString(_assetPath);
-    final decoded = jsonDecode(raw) as Map<String, dynamic>;
-    final schemaVersion =
-        (decoded['schemaVersion'] as num?)?.toInt() ??
-        AppConfig.hiveSchemaVersion;
-    final decksRaw = (decoded['decks'] as List?) ?? <dynamic>[];
+    // Preserve user custom decks, but remove old bundled data to ensure fresh seed
+    final customDecks =
+        _decksBox!.values.where((d) => d.id.startsWith('custom')).toList();
 
-    for (final item in decksRaw) {
-      if (item is! Map<String, dynamic>) {
-        continue;
-      }
+    await _decksBox!.clear();
 
-      final id = (item['id']?.toString() ?? '').trim();
-      if (id.isEmpty) {
-        continue;
-      }
-
-      Deck.validateDeckId(id);
-
-      final deck = DeckMapper.fromFirestore(id, item).copyWith(
-        version: (item['version'] as num?)?.toInt() ?? 1,
-        updatedAt: null,
-        lastSyncedAt: null,
-      );
-
-      await _decksBox!.put(id, DeckMapper.toHive(deck));
+    for (final custom in customDecks) {
+      await _decksBox!.put(custom.id, custom);
     }
 
-    final nowMs = DateTime.now().millisecondsSinceEpoch;
-    await _appMetaBox!.put(AppMetaKeys.bundledSeededMs, nowMs);
-    await _appMetaBox!.put(AppMetaKeys.bundledSchemaVersion, schemaVersion);
+    await seedFromAsset();
+  }
+
+  Future<void> forceReseed() async {
+    await seedIfEmpty(force: true);
+  }
+
+  Future<void> seedFromAsset() async {
+    await _initBoxes();
+
+    try {
+      String raw;
+      try {
+        raw = await rootBundle.loadString(_assetPath);
+      } catch (_) {
+        raw = await rootBundle.loadString(_assetPathFallback);
+      }
+
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) {
+        debugPrint('[DeckAssetBootstrap] Invalid root element in $_assetPath');
+        return;
+      }
+
+      final rootMap = decoded.cast<String, dynamic>();
+      final schemaVersion =
+          (rootMap['schemaVersion'] as num?)?.toInt() ??
+          AppConfig.hiveSchemaVersion;
+      final decksRaw = (rootMap['decks'] as List?) ?? <dynamic>[];
+
+      int count = 0;
+      for (final item in decksRaw) {
+        if (item is! Map) {
+          continue;
+        }
+
+        final deckMap = item.cast<String, dynamic>();
+        final id = (deckMap['id']?.toString() ?? '').trim();
+        if (id.isEmpty) {
+          continue;
+        }
+
+        Deck.validateDeckId(id);
+
+        final deck = DeckMapper.fromFirestore(id, deckMap).copyWith(
+          version: (deckMap['version'] as num?)?.toInt() ?? 1,
+          updatedAt: null,
+          lastSyncedAt: null,
+        );
+
+        await _decksBox!.put(id, DeckMapper.toHive(deck));
+        count++;
+      }
+
+      final nowMs = DateTime.now().millisecondsSinceEpoch;
+      await _appMetaBox!.put(_bundledDataVersionKey, true);
+      await _appMetaBox!.put(AppMetaKeys.bundledSeededMs, nowMs);
+      await _appMetaBox!.put(AppMetaKeys.bundledSchemaVersion, schemaVersion);
+      debugPrint(
+        '[DeckAssetBootstrap] Successfully populated $count decks into Hive box from $_assetPath',
+      );
+    } catch (e, st) {
+      debugPrint(
+        '[DeckAssetBootstrap] Error populating from $_assetPath: $e\n$st',
+      );
+    }
   }
 
   Future<void> reseedFromAsset() async {
@@ -72,7 +122,8 @@ class DeckAssetBootstrap {
     await _decksBox!.clear();
     await _cooldownsBox!.clear();
     await _appMetaBox!.delete(AppMetaKeys.lastFullCheckMs);
+    await _appMetaBox!.delete(_bundledDataVersionKey);
 
-    await seedIfEmpty();
+    await seedFromAsset();
   }
 }
