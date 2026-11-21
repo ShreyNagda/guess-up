@@ -10,6 +10,7 @@ class AppMetaKeys {
   static const String lastFullCheckAttemptMs = 'last_full_check_attempt_ms';
   static const String bundledSeededMs = 'bundled_seeded_ms';
   static const String bundledSchemaVersion = 'bundled_schema_version';
+  static const String bundledBuildNumber = 'bundled_build_number';
   static const String migratedAtMs = 'migrated_at_ms';
   static const String migratedBoxCleaned = 'migrated_box_cleaned';
   static const String migrationError = 'migration_error';

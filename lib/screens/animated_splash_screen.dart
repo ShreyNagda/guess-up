@@ -133,9 +133,9 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
         ),
       );
     } else {
-      Navigator.of(context).pushReplacement(
-        CustomPageRoute(builder: (_) => const HomeScreen()),
-      );
+      Navigator.of(
+        context,
+      ).pushReplacement(CustomPageRoute(builder: (_) => const HomeScreen()));
     }
   }
 
@@ -149,15 +149,15 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final scaffoldBg = isDark
-        ? AppTheme.darkScaffoldBackground
-        : AppTheme.lightScaffoldBackground;
+    final scaffoldBg =
+        isDark
+            ? AppTheme.darkScaffoldBackground
+            : AppTheme.lightScaffoldBackground;
 
     final ambientColor =
         isDark ? const Color(0xFFFFB700) : const Color(0xFFFF9100);
 
-    final dotColor =
-        isDark ? const Color(0xFFFFEA00) : const Color(0xFFD97706);
+    final dotColor = isDark ? const Color(0xFFFFEA00) : const Color(0xFFD97706);
 
     final statusTextColor =
         isDark ? Colors.white.withAlpha(210) : const Color(0xFF374151);
@@ -207,31 +207,34 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(26),
                             gradient: LinearGradient(
-                              colors: isDark
-                                  ? const [
-                                      Color(0xFFFFEA00),
-                                      Color(0xFFFF6B00),
-                                    ]
-                                  : const [
-                                      Color(0xFFFFB700),
-                                      Color(0xFFFF6D00),
-                                    ],
+                              colors:
+                                  isDark
+                                      ? const [
+                                        Color(0xFFFFEA00),
+                                        Color(0xFFFF6B00),
+                                      ]
+                                      : const [
+                                        Color(0xFFFFB700),
+                                        Color(0xFFFF6D00),
+                                      ],
                               begin: Alignment.topLeft,
                               end: Alignment.bottomRight,
                             ),
                             boxShadow: [
                               BoxShadow(
-                                color: isDark
-                                    ? const Color(0xFFFF9100).withAlpha(120)
-                                    : const Color(0xFFFF9100).withAlpha(80),
+                                color:
+                                    isDark
+                                        ? const Color(0xFFFF9100).withAlpha(120)
+                                        : const Color(0xFFFF9100).withAlpha(80),
                                 blurRadius: isDark ? 32 : 24,
                                 spreadRadius: isDark ? 2 : 1,
                                 offset: const Offset(0, 6),
                               ),
                               BoxShadow(
-                                color: isDark
-                                    ? Colors.black.withAlpha(120)
-                                    : const Color(0xFF1E1938).withAlpha(35),
+                                color:
+                                    isDark
+                                        ? Colors.black.withAlpha(120)
+                                        : const Color(0xFF1E1938).withAlpha(35),
                                 blurRadius: 16,
                                 offset: const Offset(0, 4),
                               ),
@@ -239,16 +242,13 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
                           ),
                           padding: const EdgeInsets.all(3.5),
                           child: Container(
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(23),
-                              color: isDark
-                                  ? const Color(0xFF130E26)
-                                  : Colors.white,
-                            ),
-                            padding: const EdgeInsets.all(12),
-                            child: Image.asset(
-                              'assets/images/bujho-splash-icon.png',
-                              fit: BoxFit.contain,
+                            decoration: BoxDecoration(),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(20),
+                              child: Image.asset(
+                                'assets/images/bujho-icon.png',
+                                fit: BoxFit.contain,
+                              ),
                             ),
                           ),
                         ),
@@ -256,22 +256,28 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
 
                         // ARCADE TITLE (High contrast in both Light & Dark modes)
                         ShaderMask(
-                          shaderCallback: (bounds) => LinearGradient(
-                            colors: isDark
-                                ? const [
-                                    Color(0xFFFFFFFF),
-                                    Color(0xFFFFEA00),
-                                    Color(0xFFFF9100),
-                                  ]
-                                : const [
-                                    Color(0xFF1E1938), // Charcoal Indigo
-                                    Color(0xFF92400E), // Rich Spicy Russet
-                                    Color(0xFFD97706), // Radiant Amber Gold
-                                  ],
-                            stops: const [0.0, 0.45, 1.0],
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                          ).createShader(bounds),
+                          shaderCallback:
+                              (bounds) => LinearGradient(
+                                colors:
+                                    isDark
+                                        ? const [
+                                          Color(0xFFFFFFFF),
+                                          Color(0xFFFFEA00),
+                                          Color(0xFFFF9100),
+                                        ]
+                                        : const [
+                                          Color(0xFF1E1938), // Charcoal Indigo
+                                          Color(
+                                            0xFF92400E,
+                                          ), // Rich Spicy Russet
+                                          Color(
+                                            0xFFD97706,
+                                          ), // Radiant Amber Gold
+                                        ],
+                                stops: const [0.0, 0.45, 1.0],
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                              ).createShader(bounds),
                           child: const Text(
                             "BUJHO",
                             style: TextStyle(
@@ -295,22 +301,25 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
                               style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w800,
-                                color: isDark
-                                    ? const Color(0xFFFFD600)
-                                    : const Color(0xFFB45309),
+                                color:
+                                    isDark
+                                        ? const Color(0xFFFFD600)
+                                        : const Color(0xFFB45309),
                                 letterSpacing: 1.5,
                               ),
                             ),
                             Container(
-                              margin:
-                                  const EdgeInsets.symmetric(horizontal: 10),
+                              margin: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                              ),
                               width: 4,
                               height: 4,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                color: isDark
-                                    ? Colors.white38
-                                    : const Color(0xFF9CA3AF),
+                                color:
+                                    isDark
+                                        ? Colors.white38
+                                        : const Color(0xFF9CA3AF),
                               ),
                             ),
                             Text(
@@ -319,9 +328,10 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
                                 fontSize: 10.5,
                                 fontWeight: FontWeight.w800,
                                 letterSpacing: 2.8,
-                                color: isDark
-                                    ? Colors.white70
-                                    : const Color(0xFF4B5563),
+                                color:
+                                    isDark
+                                        ? Colors.white70
+                                        : const Color(0xFF4B5563),
                               ),
                             ),
                           ],
@@ -342,10 +352,7 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         // Three-Dot Loader pulses continuously without resetting
-                        ThreeDotLoader(
-                          embedded: true,
-                          color: dotColor,
-                        ),
+                        ThreeDotLoader(embedded: true, color: dotColor),
                         const SizedBox(height: 18),
 
                         // AnimatedSwitcher smoothly cross-fades the status label text only

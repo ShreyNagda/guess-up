@@ -9,7 +9,8 @@ class AppConfig {
 
   // App versioning & remote update
   static const String appVersion = '2.1.0';
-  static const int buildNumber = 11;
+  static const int buildNumber = 12;
+
   static const String defaultPlayStoreUrl =
       'https://play.google.com/store/apps/details?id=com.shreynagda.guess_up';
 

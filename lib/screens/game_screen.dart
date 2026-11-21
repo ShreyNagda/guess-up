@@ -38,6 +38,22 @@ class GameScreen extends StatefulWidget {
 }
 
 class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
+  static const MethodChannel _nativeWakelockChannel =
+      MethodChannel('com.shreynagda.guess_up/native_wakelock');
+
+  void _enableScreenLock() {
+    try {
+      WakelockPlus.enable();
+      _nativeWakelockChannel.invokeMethod('enable');
+    } catch (_) {}
+  }
+
+  void _disableScreenLock() {
+    try {
+      WakelockPlus.disable();
+      _nativeWakelockChannel.invokeMethod('disable');
+    } catch (_) {}
+  }
   // --- Game State ---
   late bool _isTapControl;
   late bool _isInvertedControls;
@@ -121,7 +137,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     _isTapControl = GameStorageService().isTapControl;
     _isInvertedControls = GameStorageService().isInvertedControls;
     WidgetsBinding.instance.addObserver(this);
-    WakelockPlus.enable();
+    _enableScreenLock();
     gameTimerController = TimerController.seconds(widget.time);
     _streakConfettiController = ConfettiController(
       duration: const Duration(seconds: 2),
@@ -161,7 +177,10 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused ||
+    if (state == AppLifecycleState.resumed) {
+      _enableScreenLock();
+      GameAudioEngine().resumeBgm();
+    } else if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.inactive) {
       GameAudioEngine().pauseBgm();
       if (gameTimerController.value.status == TimerStatus.running) {
@@ -176,6 +195,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   }
 
   void _setLandscapeOrientation() {
+    _enableScreenLock();
     if (_currentOrientation != null) {
       SystemChrome.setPreferredOrientations([_currentOrientation!]);
     } else {
@@ -225,7 +245,9 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     // 3. |z| < 8.5 m/s^2: Exclude when laying flat on a surface
     if (x.abs() > 3.0 && x.abs() > y.abs() && z.abs() < 8.5) {
       final targetOrientation =
-          x > 0 ? DeviceOrientation.landscapeLeft : DeviceOrientation.landscapeRight;
+          x > 0
+              ? DeviceOrientation.landscapeLeft
+              : DeviceOrientation.landscapeRight;
 
       if (_currentOrientation == null) {
         // Immediate alignment on first detection so user never sees inverted content
@@ -319,12 +341,20 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         _isStartingCountdown = false;
         _lastSecondBeeped = null;
         setState(() {
+          canDetectTilt = false;
           isCountdownRunning = false;
           hasStartTimerEnded = true;
         });
         _triggerStartHint();
         GameAudioEngine().heavyImpact();
         gameTimerController.start();
+        Future.delayed(const Duration(milliseconds: 400), () {
+          if (mounted) {
+            setState(() {
+              canDetectTilt = true;
+            });
+          }
+        });
       }
     });
   }
@@ -530,7 +560,9 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         _feedbackColor =
             isCorrect ? const Color(0xFF1B5E20) : const Color(0xFFB71C1C);
         _feedbackIcon =
-            isCorrect ? Icons.check_circle_rounded : Icons.cancel_rounded;
+            isCorrect
+                ? CupertinoIcons.check_mark_circled_solid
+                : CupertinoIcons.xmark_circle_fill;
       });
     }
 
@@ -567,7 +599,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    WakelockPlus.disable();
+    _disableScreenLock();
     _stopAccelerometerListener();
     _streakConfettiController.dispose();
     _startHintTimer?.cancel();
@@ -875,11 +907,11 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                                       child: Text(
                                         _isTapControl
                                             ? (_isInvertedControls
-                                                ? "Tap Left: Correct 🟢  •  Tap Right: Pass 🔴"
-                                                : "Tap Right: Correct 🟢  •  Tap Left: Pass 🔴")
+                                                ? "Tap Left: Correct • Tap Right: Pass"
+                                                : "Tap Right: Correct • Tap Left: Pass")
                                             : (_isInvertedControls
-                                                ? "Tilt Up: Correct 🟢  •  Tilt Down: Pass 🔴"
-                                                : "Tilt Down: Correct 🟢  •  Tilt Up: Pass 🔴"),
+                                                ? "Tilt Up: Correct  • Tilt Down: Pass"
+                                                : "Tilt Down: Correct  •  Tilt Up: Pass"),
                                         style: const TextStyle(
                                           color: Colors.white,
                                           fontSize: 13,
@@ -905,7 +937,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                         child: SafeArea(
                           child: IconButton(
                             icon: Icon(
-                              Icons.arrow_back_ios_new_rounded,
+                              CupertinoIcons.chevron_back,
                               color:
                                   isDark
                                       ? Colors.white
@@ -960,7 +992,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Icon(
-                  _feedbackIcon ?? Icons.check_circle_rounded,
+                  _feedbackIcon ?? CupertinoIcons.check_mark_circled_solid,
                   color: Colors.white,
                   size: 80,
                 ),
@@ -1033,7 +1065,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.groups_rounded, color: teamColor, size: 22),
+                        Icon(CupertinoIcons.group, color: teamColor, size: 22),
                         const SizedBox(width: 10),
                         Text(
                           "${teamState!.currentTeamName.toUpperCase()} PLAYS  •  ROUND ${teamState.currentRound}/${teamState.maxRounds}",
@@ -1081,7 +1113,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                   child: Column(
                     children: [
                       Icon(
-                        Icons.phone_android_rounded,
+                        CupertinoIcons.device_phone_portrait,
                         size: 48,
                         color: isTeamMode ? Colors.white : Colors.amber,
                       ),
@@ -1151,11 +1183,11 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                                     child: Icon(
                                       _isTapControl
                                           ? (_isInvertedControls
-                                              ? Icons.arrow_back_rounded
-                                              : Icons.arrow_forward_rounded)
+                                              ? CupertinoIcons.chevron_left
+                                              : CupertinoIcons.chevron_right)
                                           : (_isInvertedControls
-                                              ? Icons.arrow_upward_rounded
-                                              : Icons.arrow_downward_rounded),
+                                              ? CupertinoIcons.chevron_up
+                                              : CupertinoIcons.chevron_down),
                                       size: 16,
                                       color: Colors.white,
                                     ),
@@ -1300,26 +1332,24 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                             vertical: 8,
                           ),
                           decoration: BoxDecoration(
-                            color:
-                                (isFlat
-                                        ? Colors.amber
-                                        : (isTeamMode
-                                            ? teamColor
-                                            : (isDark
-                                                ? Colors.amber
-                                                : Colors.amber.shade700)))
-                                    .withAlpha(isFlat ? 60 : 35),
+                            color: (isFlat
+                                    ? Colors.amber
+                                    : (isTeamMode
+                                        ? teamColor
+                                        : (isDark
+                                            ? Colors.amber
+                                            : Colors.amber.shade700)))
+                                .withAlpha(isFlat ? 60 : 35),
                             borderRadius: BorderRadius.circular(20),
                             border: Border.all(
-                              color:
-                                  (isFlat
-                                          ? Colors.amberAccent
-                                          : (isTeamMode
-                                              ? teamColor
-                                              : (isDark
-                                                  ? Colors.amberAccent
-                                                  : Colors.amber.shade700)))
-                                      .withAlpha(isFlat ? 220 : 140),
+                              color: (isFlat
+                                      ? Colors.amberAccent
+                                      : (isTeamMode
+                                          ? teamColor
+                                          : (isDark
+                                              ? Colors.amberAccent
+                                              : Colors.amber.shade700)))
+                                  .withAlpha(isFlat ? 220 : 140),
                               width: isFlat ? 2 : 1,
                             ),
                           ),

@@ -5,14 +5,17 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:guess_up/blocs/theme/theme_cubit.dart';
 import 'package:guess_up/constants/app_info.dart';
+import 'package:guess_up/core/app_config.dart';
 import 'package:guess_up/screens/founding_testers_screen.dart';
 import 'package:guess_up/screens/onboarding_screen.dart';
 import 'package:guess_up/screens/privacy_policy_screen.dart';
+import 'package:guess_up/services/app_update_service.dart';
 import 'package:guess_up/services/audio_service.dart';
 import 'package:guess_up/services/storage_service.dart';
 import 'package:guess_up/data/bootstrap/deck_asset_bootstrap.dart';
 import 'package:guess_up/data/local/hive/hive_boxes.dart';
 import 'package:guess_up/data/sync/deck_sync_service.dart';
+import 'package:guess_up/widgets/app_update_dialog.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:guess_up/theme/app_theme.dart';
 import 'package:guess_up/widgets/ambient_background.dart';
@@ -37,6 +40,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   int _devTapCount = 0;
   DateTime? _lastSyncCheckTime;
   bool _isCheckingSync = false;
+  bool _isCheckingForUpdates = false;
 
   @override
   void initState() {
@@ -87,6 +91,49 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  Future<void> _handleManualUpdateCheck() async {
+    setState(() => _isCheckingForUpdates = true);
+    GameAudioEngine().extraLightImpact();
+
+    try {
+      final updateService = AppUpdateService();
+      final updateInfo = await updateService.checkForUpdate(forcePrompt: true);
+
+      if (!mounted) return;
+      setState(() => _isCheckingForUpdates = false);
+
+      if (updateInfo != null) {
+        await updateService.recordPromptShown();
+        if (mounted) {
+          await AppUpdateDialog.show(context, updateInfo: updateInfo);
+        }
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              "You're on the latest version! (v${AppConfig.appVersion}) 🎉",
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+            backgroundColor: const Color(0xFF00E676),
+            duration: const Duration(seconds: 2),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isCheckingForUpdates = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text("Error checking for updates: $e"),
+            backgroundColor: Colors.redAccent,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    }
+  }
+
   void _handleVersionTap() {
     _devTapCount++;
     if (_devTapCount >= 7) {
@@ -111,39 +158,110 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 fontWeight: FontWeight.w900,
               ),
             ),
-            content: const Text(
-              "Wipe local deck storage & cooldowns and reseed from bundled data.json?",
-              style: TextStyle(color: Colors.white70, fontSize: 13),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  "Developer utilities & update dialog simulation:",
+                  style: TextStyle(color: Colors.white70, fontSize: 13),
+                ),
+                const SizedBox(height: 14),
+                OutlinedButton.icon(
+                  icon: const Icon(CupertinoIcons.arrow_up_circle, size: 16),
+                  label: const Text("PREVIEW REGULAR UPDATE"),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.amberAccent,
+                    side: const BorderSide(color: Colors.amberAccent),
+                  ),
+                  onPressed: () {
+                    Navigator.of(ctx).pop();
+                    AppUpdateDialog.show(
+                      context,
+                      updateInfo: const AppUpdateInfo(
+                        isAvailable: true,
+                        isForced: false,
+                        latestVersion: '2.5.0',
+                        latestBuild: 99,
+                        title: 'New Update Available! 🚀',
+                        message:
+                            'A fresh new version of Bujho is available with brand new party decks and smoother controls!',
+                        updateUrl: AppConfig.defaultPlayStoreUrl,
+                        whatsNew: [
+                          '✨ 5 brand new party decks added',
+                          '⚡ Improved tilt response on forehead',
+                          '🏆 Redesigned scorecard sharing',
+                        ],
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  icon: const Icon(
+                    CupertinoIcons.exclamationmark_triangle,
+                    size: 16,
+                  ),
+                  label: const Text("PREVIEW FORCED UPDATE"),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.redAccent,
+                    side: const BorderSide(color: Colors.redAccent),
+                  ),
+                  onPressed: () {
+                    Navigator.of(ctx).pop();
+                    AppUpdateDialog.show(
+                      context,
+                      updateInfo: const AppUpdateInfo(
+                        isAvailable: true,
+                        isForced: true,
+                        latestVersion: '3.0.0',
+                        latestBuild: 100,
+                        title: 'Critical Update Required! ⚠️',
+                        message:
+                            'This version is no longer supported. Please update Bujho to continue playing party games with your friends!',
+                        updateUrl: AppConfig.defaultPlayStoreUrl,
+                        whatsNew: [
+                          '🚨 Required security & multiplayer updates',
+                          '🔥 Completely revamped game engine',
+                        ],
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: 8),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.amberAccent,
+                    foregroundColor: Colors.black,
+                  ),
+                  onPressed: () async {
+                    Navigator.of(ctx).pop();
+                    final bootstrap = DeckAssetBootstrap();
+                    await bootstrap.reseedFromAsset();
+                    await _loadLastSyncTime();
+                    if (!mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          "Successfully reseeded decks from asset!",
+                        ),
+                        behavior: SnackBarBehavior.floating,
+                      ),
+                    );
+                  },
+                  child: const Text(
+                    "RESEED LOCAL DECKS",
+                    style: TextStyle(fontWeight: FontWeight.w900),
+                  ),
+                ),
+              ],
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(ctx).pop(),
                 child: const Text(
-                  "CANCEL",
+                  "CLOSE",
                   style: TextStyle(color: Colors.white54),
-                ),
-              ),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.amberAccent,
-                  foregroundColor: Colors.black,
-                ),
-                onPressed: () async {
-                  Navigator.of(ctx).pop();
-                  final bootstrap = DeckAssetBootstrap();
-                  await bootstrap.reseedFromAsset();
-                  await _loadLastSyncTime();
-                  if (!mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text("Successfully reseeded decks from asset!"),
-                      behavior: SnackBarBehavior.floating,
-                    ),
-                  );
-                },
-                child: const Text(
-                  "RESEED DECKS",
-                  style: TextStyle(fontWeight: FontWeight.w900),
                 ),
               ),
             ],
@@ -572,11 +690,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               Text(
                                 _controlMode == 'tap'
                                     ? (_isInvertedControls
-                                        ? "Left = Correct 🟢, Right = Pass 🔴"
-                                        : "Right = Correct 🟢, Left = Pass 🔴")
+                                        ? "Left = Correct , Right = Pass"
+                                        : "Right = Correct , Left = Pass")
                                     : (_isInvertedControls
-                                        ? "Tilt Up = Correct 🟢, Tilt Down = Pass 🔴"
-                                        : "Tilt Down = Correct 🟢, Tilt Up = Pass 🔴"),
+                                        ? "Tilt Up = Correct , Tilt Down = Pass"
+                                        : "Tilt Down = Correct , Tilt Up = Pass"),
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w600,
@@ -707,6 +825,76 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   ? Colors.white.withAlpha(220)
                                   : const Color(0xFF424242),
                           fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                      onPressed:
+                          _isCheckingForUpdates
+                              ? null
+                              : _handleManualUpdateCheck,
+                      onLongPress: () {
+                        // Direct preview trigger for testing AppUpdateDialog
+                        AppUpdateDialog.show(
+                          context,
+                          updateInfo: const AppUpdateInfo(
+                            isAvailable: true,
+                            isForced: false,
+                            latestVersion: '2.5.0',
+                            latestBuild: 99,
+                            title: 'New Update Available! 🚀',
+                            message:
+                                'A fresh new version of Bujho is available with brand new party decks and smoother controls!',
+                            updateUrl: AppConfig.defaultPlayStoreUrl,
+                            whatsNew: [
+                              '✨ 5 brand new party decks added',
+                              '⚡ Improved tilt response on forehead',
+                              '🏆 Redesigned scorecard sharing',
+                            ],
+                          ),
+                        );
+                      },
+                      icon:
+                          _isCheckingForUpdates
+                              ? const SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.amberAccent,
+                                ),
+                              )
+                              : const Icon(
+                                CupertinoIcons.arrow_2_circlepath,
+                                size: 14,
+                              ),
+                      label: Text(
+                        _isCheckingForUpdates
+                            ? "CHECKING..."
+                            : "CHECK FOR APP UPDATES",
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w900,
+                          fontSize: 11,
+                          letterSpacing: 0.8,
+                        ),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor:
+                            isDark ? Colors.amberAccent : Colors.amber.shade900,
+                        side: BorderSide(
+                          color:
+                              isDark
+                                  ? Colors.amberAccent.withAlpha(140)
+                                  : Colors.amber.shade700,
+                          width: 1.5,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 6,
                         ),
                       ),
                     ),

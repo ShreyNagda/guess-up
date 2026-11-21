@@ -119,6 +119,48 @@ class _CreateCustomDeckScreenState extends State<CreateCustomDeckScreen> {
     return '#${color.toARGB32().toRadixString(16).substring(2).toUpperCase()}';
   }
 
+  void _generateAdjacentGradient({bool reverse = false}) {
+    _audioEngine.mediumImpact();
+    final base = _parseColor(_startColorHex, const Color(0xFFFFC107));
+    final hsv = HSVColor.fromColor(base);
+    final delta = reverse ? -35.0 : 35.0;
+    final newHue = (hsv.hue + delta + 360.0) % 360.0;
+    final end = hsv.withHue(newHue).toColor();
+    setState(() {
+      _endColorHex = _toHex(end);
+      _isModified = true;
+    });
+  }
+
+  void _generateOppositeGradient() {
+    _audioEngine.mediumImpact();
+    final base = _parseColor(_startColorHex, const Color(0xFFFFC107));
+    final hsv = HSVColor.fromColor(base);
+    final newHue = (hsv.hue + 180.0) % 360.0;
+    final end = hsv.withHue(newHue).toColor();
+    setState(() {
+      _endColorHex = _toHex(end);
+      _isModified = true;
+    });
+  }
+
+  void _randomAutoGradient() {
+    _audioEngine.mediumImpact();
+    final swatches = List<Color>.from(_swatchColors)..shuffle();
+    final base = swatches.first;
+    final hsv = HSVColor.fromColor(base);
+    final isOpposite = DateTime.now().millisecond % 2 == 0;
+    final newHue = isOpposite
+        ? (hsv.hue + 180.0) % 360.0
+        : (hsv.hue + 35.0) % 360.0;
+    final end = hsv.withHue(newHue).toColor();
+    setState(() {
+      _startColorHex = _toHex(base);
+      _endColorHex = _toHex(end);
+      _isModified = true;
+    });
+  }
+
   Color _parseColor(String hex, Color fallback) {
     try {
       String clean = hex.replaceAll('#', '').replaceAll('0x', '');
@@ -160,8 +202,15 @@ class _CreateCustomDeckScreenState extends State<CreateCustomDeckScreen> {
     }
 
     final slug = Deck.slugify(title);
-    final rawId = widget.existingDeck?.id ?? (slug.isNotEmpty ? slug : 'deck-${DateTime.now().millisecondsSinceEpoch}');
-    final deckId = Deck.deckIdPattern.hasMatch(rawId) ? rawId : 'custom-${DateTime.now().millisecondsSinceEpoch}';
+    final rawId =
+        widget.existingDeck?.id ??
+        (slug.isNotEmpty
+            ? slug
+            : 'deck-${DateTime.now().millisecondsSinceEpoch}');
+    final deckId =
+        Deck.deckIdPattern.hasMatch(rawId)
+            ? rawId
+            : 'custom-${DateTime.now().millisecondsSinceEpoch}';
 
     final deck = Deck(
       id: deckId,
@@ -458,7 +507,7 @@ class _CreateCustomDeckScreenState extends State<CreateCustomDeckScreen> {
                               end: Alignment.bottomCenter,
                             ),
                             border: Border.all(
-                              color: Colors.amberAccent,
+                              color: AppTheme.goldAccentColor,
                               width: 3,
                             ),
                             boxShadow: [
@@ -749,6 +798,100 @@ class _CreateCustomDeckScreenState extends State<CreateCustomDeckScreen> {
                       ),
 
                       const SizedBox(height: 10),
+
+                      // Color Wheel Auto-Generate Gradient Bar
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: BouncyGameButton(
+                              onTap: () => _generateAdjacentGradient(),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 9,
+                                  horizontal: 8,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: isDark ? AppTheme.darkCardColor : Colors.white,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: isDark ? Colors.white24 : Colors.black12,
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    const Text('🎨 ', style: TextStyle(fontSize: 12)),
+                                    Text(
+                                      'ADJACENT',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w900,
+                                        color: textColor,
+                                        letterSpacing: 0.5,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: BouncyGameButton(
+                              onTap: _generateOppositeGradient,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 9,
+                                  horizontal: 8,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: isDark ? AppTheme.darkCardColor : Colors.white,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: isDark ? Colors.white24 : Colors.black12,
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    const Text('⚡ ', style: TextStyle(fontSize: 12)),
+                                    Text(
+                                      'OPPOSITE',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w900,
+                                        color: textColor,
+                                        letterSpacing: 0.5,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          BouncyGameButton(
+                            onTap: _randomAutoGradient,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 9,
+                                horizontal: 12,
+                              ),
+                              decoration: BoxDecoration(
+                                color: isDark ? AppTheme.darkCardColor : Colors.white,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: isDark ? Colors.white24 : Colors.black12,
+                                ),
+                              ),
+                              child: const Text('🎲', style: TextStyle(fontSize: 14)),
+                            ),
+                          ),
+                        ],
+                      ),
+
+                      const SizedBox(height: 12),
 
                       // Curated Gradient Presets Swatches
                       SizedBox(

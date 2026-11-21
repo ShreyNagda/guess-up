@@ -11,6 +11,7 @@ class AppUpdateInfo {
   final String title;
   final String message;
   final String updateUrl;
+  final List<String> whatsNew;
 
   const AppUpdateInfo({
     required this.isAvailable,
@@ -20,6 +21,7 @@ class AppUpdateInfo {
     required this.title,
     required this.message,
     required this.updateUrl,
+    this.whatsNew = const [],
   });
 }
 
@@ -30,6 +32,7 @@ class AppUpdateService {
     : _firestore = firestore ?? FirebaseFirestore.instance;
 
   static const String _lastPromptMsKey = 'last_update_prompt_timestamp_ms';
+  static const String _lastPromptBuildKey = 'last_update_prompt_build_number';
   static const Duration _promptCooldown = Duration(hours: 24);
 
   Future<AppUpdateInfo?> checkForUpdate({bool forcePrompt = false}) async {
@@ -53,6 +56,16 @@ class AppUpdateService {
       final updateUrl =
           (data['playStoreUrl'] ?? AppConfig.defaultPlayStoreUrl).toString();
 
+      final whatsNewRaw = data['whatsNew'];
+      final List<String> whatsNew = [];
+      if (whatsNewRaw is List) {
+        for (final item in whatsNewRaw) {
+          if (item != null && item.toString().trim().isNotEmpty) {
+            whatsNew.add(item.toString().trim());
+          }
+        }
+      }
+
       final currentBuild = AppConfig.buildNumber;
       final currentVersion = AppConfig.appVersion;
 
@@ -70,10 +83,17 @@ class AppUpdateService {
 
       if (!isForced && !forcePrompt) {
         final prefs = await SharedPreferences.getInstance();
-        final lastPrompt = prefs.getInt(_lastPromptMsKey) ?? 0;
+        final lastPromptBuild = prefs.getInt(_lastPromptBuildKey) ?? 0;
+        final lastPromptMs = prefs.getInt(_lastPromptMsKey) ?? 0;
         final now = DateTime.now().millisecondsSinceEpoch;
-        if (now - lastPrompt < _promptCooldown.inMilliseconds) {
-          return null; // Throttle non-forced updates
+
+        // If this is a new unprompted remote build that user hasn't seen yet, do NOT throttle!
+        final bool isNewUnpromptedRelease = latestBuild > lastPromptBuild;
+
+        if (!isNewUnpromptedRelease) {
+          if (now - lastPromptMs < _promptCooldown.inMilliseconds) {
+            return null; // Throttle repeated prompts for the same build
+          }
         }
       }
 
@@ -85,6 +105,7 @@ class AppUpdateService {
         title: title,
         message: message,
         updateUrl: updateUrl,
+        whatsNew: whatsNew,
       );
     } catch (e) {
       debugPrint('[AppUpdateService] Error checking for update: $e');
@@ -92,10 +113,13 @@ class AppUpdateService {
     }
   }
 
-  Future<void> recordPromptShown() async {
+  Future<void> recordPromptShown([int? latestBuild]) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setInt(_lastPromptMsKey, DateTime.now().millisecondsSinceEpoch);
+      if (latestBuild != null && latestBuild > 0) {
+        await prefs.setInt(_lastPromptBuildKey, latestBuild);
+      }
     } catch (_) {}
   }
 

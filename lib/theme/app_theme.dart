@@ -29,6 +29,14 @@ class AppTheme {
   static const Color errorColor = Color(0xFFD32F2F);
   static const Color hintColor = Color(0xFF5A6072);
 
+  // Centralized Repeated Theme Colors
+  static const Color darkBevelColor = Color(0xFF0C091A);
+  static const Color darkCardColor = Color(0xFF261F47);
+  static const Color goldAccentColor = Color(0xFFFFEA00);
+  static const Color darkModalColor = Color(0xFF141927);
+  static const Color textBlackColor = Color(0xFF0F0C1C);
+  static const Color darkCardBackground = Color(0xFF131826);
+
   static Color teamAColor = Colors.cyan.shade200;
   static Color teamBColor = Colors.pink.shade200;
   static const String teamAName = "Team A";

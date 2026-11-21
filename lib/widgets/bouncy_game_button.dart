@@ -7,6 +7,7 @@ class BouncyGameButton extends StatefulWidget {
   final VoidCallback? onLongPress;
   final double targetScale;
   final Duration pressDuration;
+  final String? tooltipMessage;
 
   const BouncyGameButton({
     super.key,
@@ -15,6 +16,7 @@ class BouncyGameButton extends StatefulWidget {
     this.onLongPress,
     this.targetScale = 0.92,
     this.pressDuration = const Duration(milliseconds: 100),
+    this.tooltipMessage,
   });
 
   @override
@@ -55,23 +57,26 @@ class _BouncyGameButtonState extends State<BouncyGameButton>
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapDown: (_) => _controller.forward(),
-      onTapUp: (_) {
-        _controller.reverse();
-        widget.onTap();
-      },
-      onTapCancel: () => _controller.reverse(),
-      onLongPress: widget.onLongPress != null
-          ? () {
-              _controller.reverse();
-              widget.onLongPress!();
-            }
-          : null,
-      child: ScaleTransition(
-        scale: _scaleAnimation,
-        child: widget.child,
+    return Tooltip(
+      message: widget.tooltipMessage ?? '',
+      ignorePointer:
+          widget.tooltipMessage == null || widget.tooltipMessage!.isEmpty,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (_) => _controller.forward(),
+        onTapUp: (_) {
+          _controller.reverse();
+          widget.onTap();
+        },
+        onTapCancel: () => _controller.reverse(),
+        onLongPress:
+            widget.onLongPress != null
+                ? () {
+                  _controller.reverse();
+                  widget.onLongPress!();
+                }
+                : null,
+        child: ScaleTransition(scale: _scaleAnimation, child: widget.child),
       ),
     );
   }

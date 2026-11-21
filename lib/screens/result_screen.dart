@@ -137,14 +137,19 @@ class _ResultScreenState extends State<ResultScreen> {
             ? "Pass"
             : "Unanswered";
 
-    final scoreDiff = (newVal == "Correct") ? 1 : -1;
+    int scoreDiff = 0;
+    if (currentVal != "Correct" && newVal == "Correct") {
+      scoreDiff = 1;
+    } else if (currentVal == "Correct" && newVal != "Correct") {
+      scoreDiff = -1;
+    }
 
     setState(() {
       _editableScoreMap[word] = newVal;
       _currentScore = (_currentScore + scoreDiff).clamp(0, 9999);
     });
 
-    if (widget.teamMatchState != null) {
+    if (widget.teamMatchState != null && scoreDiff != 0) {
       widget.teamMatchState!.adjustLastTeamScore(scoreDiff);
     }
   }
@@ -316,6 +321,13 @@ class _ResultScreenState extends State<ResultScreen> {
       builder: (dialogCtx) {
         return AlertDialog(
           backgroundColor: isDark ? AppTheme.darkSurfaceColor : Colors.white,
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 16.0,
+            vertical: 24.0,
+          ),
+          titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 10),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+          actionsPadding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(24),
             side: BorderSide(
@@ -328,24 +340,40 @@ class _ResultScreenState extends State<ResultScreen> {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: Colors.redAccent.withAlpha(30),
+                  color: Colors.redAccent.withAlpha(isDark ? 40 : 25),
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(
                   CupertinoIcons.exclamationmark_triangle_fill,
                   color: Colors.redAccent,
-                  size: 22,
+                  size: 20,
                 ),
               ),
               const SizedBox(width: 12),
-              const Expanded(
-                child: Text(
-                  "Exit Team Match?",
-                  style: TextStyle(
-                    fontWeight: FontWeight.w900,
-                    fontSize: 18,
-                    letterSpacing: 0.5,
-                  ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      "Exit Team Match?",
+                      style: TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 18,
+                        letterSpacing: 0.3,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      teamState.isTiebreaker
+                          ? "Sudden death tiebreaker in progress"
+                          : "Round ${teamState.currentRound} of ${teamState.maxRounds} • Progress will be lost",
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: isDark ? Colors.white60 : Colors.black54,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -353,30 +381,19 @@ class _ResultScreenState extends State<ResultScreen> {
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  "Match progress will be lost if you return to the home screen.",
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: isDark ? Colors.white70 : Colors.black87,
-                    height: 1.4,
-                  ),
-                ),
-                const SizedBox(height: 16),
-
-                // 1. Current Team Turn Card
+                // 1. Current Active Team Turn Banner
                 Container(
-                  width: double.infinity,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 14,
-                    vertical: 12,
+                    vertical: 10,
                   ),
                   decoration: BoxDecoration(
                     color: teamState.currentTeamColor.withAlpha(
                       isDark ? 35 : 20,
                     ),
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(14),
                     border: Border.all(
                       color: teamState.currentTeamColor.withAlpha(120),
                       width: 1.5,
@@ -384,77 +401,64 @@ class _ResultScreenState extends State<ResultScreen> {
                   ),
                   child: Row(
                     children: [
-                      // Icon(
-                      //   CupertinoIcons.arrow_right_circle_fill,
-                      //   color: teamState.currentTeamColor,
-                      //   size: 22,
-                      // ),
-                      // const SizedBox(width: 10),
+                      Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: teamState.currentTeamColor,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        "CURRENT TURN: ",
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 1.1,
+                          color: teamState.currentTeamColor,
+                        ),
+                      ),
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              "CURRENT TURN",
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w900,
-                                letterSpacing: 1.2,
-                                color: teamState.currentTeamColor,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              teamState.currentTeamName,
-                              style: const TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w900,
-                              ),
-                            ),
-                          ],
+                        child: Text(
+                          teamState.currentTeamName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w900,
+                          ),
                         ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
 
-                // 2. Match Scoreboard Card
+                // 2. Match Scoreboard Duel Card
                 Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(14),
+                  padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
                     color:
                         isDark
                             ? Colors.white.withAlpha(10)
-                            : Colors.black.withAlpha(6),
+                            : Colors.black.withAlpha(5),
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: theme.dividerColor.withAlpha(40)),
+                    border: Border.all(color: theme.dividerColor.withAlpha(35)),
                   ),
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        "CURRENT SCORE",
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 1.2,
-                          fontSize: 10,
-                          color: theme.hintColor,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
                       Row(
                         children: [
-                          // Team Cyan
+                          // Team Cyan Box
                           Expanded(
                             child: Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 10,
-                                vertical: 8,
+                                vertical: 10,
                               ),
                               decoration: BoxDecoration(
-                                color: AppTheme.teamAColor.withAlpha(25),
+                                color: AppTheme.teamAColor.withAlpha(isDark ? 28 : 20),
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(
                                   color:
@@ -465,11 +469,13 @@ class _ResultScreenState extends State<ResultScreen> {
                                 ),
                               ),
                               child: Column(
+                                mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Text(
                                     teamState.teamCyanDisplayName,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
+                                    textAlign: TextAlign.center,
                                     style: const TextStyle(
                                       fontWeight: FontWeight.bold,
                                       fontSize: 12,
@@ -480,8 +486,9 @@ class _ResultScreenState extends State<ResultScreen> {
                                     "${teamState.teamCyanScore} pts",
                                     style: TextStyle(
                                       fontWeight: FontWeight.w900,
-                                      fontSize: 17,
+                                      fontSize: 18,
                                       color: AppTheme.teamAColor,
+                                      fontFamily: AppTheme.fontFamily,
                                     ),
                                   ),
                                   const SizedBox(height: 2),
@@ -493,34 +500,42 @@ class _ResultScreenState extends State<ResultScreen> {
                                         : "$cyanRemaining ${cyanRemaining == 1 ? 'round' : 'rounds'} left",
                                     style: TextStyle(
                                       fontWeight: FontWeight.w700,
-                                      fontSize: 10,
-                                      color: AppTheme.teamAColor.withAlpha(210),
+                                      fontSize: 9.5,
+                                      color: isDark ? Colors.white60 : Colors.black54,
                                     ),
                                   ),
                                 ],
                               ),
                             ),
                           ),
-                          const Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 8.0),
-                            child: Text(
-                              "VS",
-                              style: TextStyle(
-                                fontWeight: FontWeight.w900,
-                                fontSize: 11,
-                                color: Colors.grey,
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: isDark ? Colors.white10 : Colors.black12,
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: const Text(
+                                "VS",
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 10,
+                                  letterSpacing: 0.5,
+                                  color: Colors.grey,
+                                ),
                               ),
                             ),
                           ),
-                          // Team Magenta
+                          // Team Magenta Box
                           Expanded(
                             child: Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 10,
-                                vertical: 8,
+                                vertical: 10,
                               ),
                               decoration: BoxDecoration(
-                                color: AppTheme.teamBColor.withAlpha(25),
+                                color: AppTheme.teamBColor.withAlpha(isDark ? 28 : 20),
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(
                                   color:
@@ -531,11 +546,13 @@ class _ResultScreenState extends State<ResultScreen> {
                                 ),
                               ),
                               child: Column(
+                                mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Text(
                                     teamState.teamMagentaDisplayName,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
+                                    textAlign: TextAlign.center,
                                     style: const TextStyle(
                                       fontWeight: FontWeight.bold,
                                       fontSize: 12,
@@ -546,8 +563,9 @@ class _ResultScreenState extends State<ResultScreen> {
                                     "${teamState.teamMagentaScore} pts",
                                     style: TextStyle(
                                       fontWeight: FontWeight.w900,
-                                      fontSize: 17,
+                                      fontSize: 18,
                                       color: AppTheme.teamBColor,
+                                      fontFamily: AppTheme.fontFamily,
                                     ),
                                   ),
                                   const SizedBox(height: 2),
@@ -559,8 +577,8 @@ class _ResultScreenState extends State<ResultScreen> {
                                         : "$magentaRemaining ${magentaRemaining == 1 ? 'round' : 'rounds'} left",
                                     style: TextStyle(
                                       fontWeight: FontWeight.w700,
-                                      fontSize: 10,
-                                      color: AppTheme.teamBColor.withAlpha(210),
+                                      fontSize: 9.5,
+                                      color: isDark ? Colors.white60 : Colors.black54,
                                     ),
                                   ),
                                 ],
@@ -568,57 +586,6 @@ class _ResultScreenState extends State<ResultScreen> {
                             ),
                           ),
                         ],
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 12),
-
-                // 3. Rounds Remaining Card
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 12,
-                  ),
-                  decoration: BoxDecoration(
-                    color:
-                        isDark
-                            ? Colors.white.withAlpha(10)
-                            : Colors.black.withAlpha(6),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: theme.dividerColor.withAlpha(40)),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              "ROUNDS REMAINING (${teamState.currentRound} of ${teamState.maxRounds})",
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w900,
-                                letterSpacing: 1.2,
-                                color:
-                                    isDark
-                                        ? Colors.amberAccent
-                                        : Colors.amber.shade800,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              teamState.isTiebreaker
-                                  ? "Sudden Death Tiebreaker: ${teamState.currentTeamName}'s turn"
-                                  : "${teamState.teamCyanDisplayName}: $cyanRemaining left \n${teamState.teamMagentaDisplayName}: $magentaRemaining left",
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ],
-                        ),
                       ),
                     ],
                   ),
@@ -681,7 +648,7 @@ class _ResultScreenState extends State<ResultScreen> {
                       child: const FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
-                          "EXIT TO HOME",
+                          "EXIT MATCH",
                           maxLines: 1,
                           style: TextStyle(
                             fontWeight: FontWeight.w900,

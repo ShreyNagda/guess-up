@@ -37,12 +37,33 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   late PageController _pageController;
   int _currentPage = 0;
+  bool _hasPrecachedImages = false;
 
   @override
   void initState() {
     super.initState();
     _pageController = PageController();
     _setPortraitOnly();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_hasPrecachedImages) {
+      _hasPrecachedImages = true;
+      _precacheOnboardingImages();
+    }
+  }
+
+  void _precacheOnboardingImages() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final folder = isDark ? 'dark' : 'light';
+    for (int i = 1; i <= 5; i++) {
+      precacheImage(
+        AssetImage('assets/images/onboaring/$folder/$i.png'),
+        context,
+      );
+    }
   }
 
   void _setPortraitOnly() {
@@ -87,53 +108,42 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     }
   }
 
-  void _handleExitRules() {
-    _audioEngine.lightImpact();
-    _storageService.setDontShowHowToPlay(true);
-    Navigator.of(context).pop();
-  }
-
   List<_OnboardingPageData> _getPages(bool isDark) {
     return [
       _OnboardingPageData(
+        stepNumber: 1,
         badgeText: "DECK & GAME MODES",
         title: "CHOOSE YOUR FAVORITE DECK",
         description:
             "Select from dozens of hilarious party decks or build your own custom deck! Play Solo or launch intense Team Battles.",
-        iconEmoji: "🎴",
-        themeColor: const Color(0xFFFF9100),
       ),
       _OnboardingPageData(
+        stepNumber: 2,
         badgeText: "GAME MECHANICS",
         title: "PLACE PHONE ON FOREHEAD",
         description:
             "Hold your phone vertically against your forehead with the screen facing your friends so they can see the word!",
-        iconEmoji: "📱",
-        themeColor: const Color(0xFF29B6F6),
       ),
       _OnboardingPageData(
+        stepNumber: 3,
         badgeText: "FRIENDS CLUES",
         title: "FRIENDS SHOUT & ACT CLUES",
         description:
             "Your friends act out, mime, dance, or shout clues without saying the hidden word before the timer runs out!",
-        iconEmoji: "🗣️",
-        themeColor: const Color(0xFFAB47BC),
       ),
       _OnboardingPageData(
+        stepNumber: 4,
         badgeText: "TILT & TAP CONTROLS",
         title: "CHOOSE TILT OR TAP TO PLAY",
         description:
             "Play with Motion or Touch! Change the control mode and tilt sensitivity in Settings.",
-        themeColor: const Color(0xFF00E676),
-        customGraphic: _buildControlsAndSensitivityDemo(isDark),
       ),
       _OnboardingPageData(
+        stepNumber: 5,
         badgeText: "SHARE SCORECARD",
         title: "SCORE STREAKS & SHARE RESULTS",
         description:
-            "Rack up 3+ correct answers for Hot Streaks! Share your scorecard directly from game.",
-        themeColor: const Color(0xFFFFEA00),
-        customGraphic: _buildScorecardShareDemo(isDark),
+            "Rack up 3+ correct answers for Hot Streaks! Share your scorecard directly from the game.",
       ),
     ];
   }
@@ -143,12 +153,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final pages = _getPages(isDark);
-    final activeColor = pages[_currentPage].themeColor;
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
       body: AmbientBackground(
-        ambientColor: activeColor,
+        ambientColor: _accentColor,
         child: SafeArea(
           child: Column(
             children: [
@@ -160,24 +169,33 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   children: [
                     if (widget.isRevisiting)
                       BouncyGameButton(
-                        onTap: _handleExitRules,
+                        onTap: _handleStartGame,
                         child: Container(
-                          padding: const EdgeInsets.all(10),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 8,
+                          ),
                           decoration: BoxDecoration(
                             color:
-                                isDark ? const Color(0xFF261F47) : Colors.white,
-                            shape: BoxShape.circle,
+                                isDark
+                                    ? Colors.white.withAlpha(20)
+                                    : Colors.black.withAlpha(15),
+                            borderRadius: BorderRadius.circular(16),
                             border: Border.all(
                               color:
                                   isDark
                                       ? Colors.white.withAlpha(40)
-                                      : Colors.black12,
+                                      : Colors.black26,
                             ),
                           ),
-                          child: Icon(
-                            Icons.arrow_back_rounded,
-                            size: 20,
-                            color: isDark ? Colors.white : Colors.black,
+                          child: Text(
+                            "SKIP",
+                            style: TextStyle(
+                              fontWeight: FontWeight.w900,
+                              fontSize: 12,
+                              color: isDark ? Colors.white70 : Colors.black87,
+                              letterSpacing: 1,
+                            ),
                           ),
                         ),
                       )
@@ -188,10 +206,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           vertical: 6,
                         ),
                         decoration: BoxDecoration(
-                          color: activeColor.withAlpha(isDark ? 50 : 35),
+                          color: _accentColor.withAlpha(isDark ? 50 : 35),
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(
-                            color: activeColor.withAlpha(180),
+                            color: _accentColor.withAlpha(180),
                             width: 1.5,
                           ),
                         ),
@@ -329,7 +347,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           decoration: BoxDecoration(
                             color:
                                 isSelected
-                                    ? activeColor
+                                    ? _accentColor
                                     : (isDark
                                         ? Colors.white.withAlpha(50)
                                         : Colors.black.withAlpha(40)),
@@ -338,7 +356,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                 isSelected
                                     ? [
                                       BoxShadow(
-                                        color: activeColor.withAlpha(160),
+                                        color: _accentColor.withAlpha(160),
                                         blurRadius: 8,
                                       ),
                                     ]
@@ -373,15 +391,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                         const Color(0xFFFF9100),
                                       ]
                                       : [
-                                        activeColor,
-                                        activeColor.withAlpha(200),
+                                        _accentColor,
+                                        _accentColor.withAlpha(200),
                                       ],
                             ),
                             borderRadius: BorderRadius.circular(16),
                             border: Border.all(color: Colors.white, width: 2),
                             boxShadow: [
                               BoxShadow(
-                                color: activeColor.withAlpha(120),
+                                color: _accentColor.withAlpha(120),
                                 blurRadius: 10,
                                 offset: const Offset(0, 3),
                               ),
@@ -441,15 +459,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   vertical: 7,
                 ),
                 decoration: BoxDecoration(
-                  color: data.themeColor.withAlpha(isDark ? 55 : 35),
+                  color: _accentColor.withAlpha(isDark ? 55 : 35),
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
-                    color: data.themeColor.withAlpha(200),
+                    color: _accentColor.withAlpha(200),
                     width: 1.5,
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: data.themeColor.withAlpha(90),
+                      color: _accentColor.withAlpha(90),
                       blurRadius: 14,
                     ),
                   ],
@@ -466,34 +484,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               ),
               const SizedBox(height: 32),
 
-              // Hero Graphic / Icon
-              if (data.customGraphic != null)
-                data.customGraphic!
-              else
-                Container(
-                  width: 116,
-                  height: 116,
-                  decoration: BoxDecoration(
-                    color: data.themeColor.withAlpha(isDark ? 45 : 35),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: data.themeColor, width: 3.0),
-                    boxShadow: [
-                      BoxShadow(
-                        color: data.themeColor.withAlpha(120),
-                        blurRadius: 32,
-                        spreadRadius: 3,
-                      ),
-                    ],
-                  ),
-                  child: Center(
-                    child: Text(
-                      data.iconEmoji,
-                      style: const TextStyle(fontSize: 60),
-                    ),
-                  ),
-                ),
+              // Hero Graphic / Illustration
+              _buildHeroIllustration(context, data, isDark),
 
-              const SizedBox(height: 32),
+              const SizedBox(height: 24),
 
               // Headline Title
               Text(
@@ -534,332 +528,82 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  Widget _buildControlsAndSensitivityDemo(bool isDark) {
-    return Column(
-      children: [
-        // Tilt Controls Section
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1E1E28) : Colors.white,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: const Color(0xFF00E676).withAlpha(120),
-              width: 1.5,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFF00E676).withAlpha(25),
-                blurRadius: 10,
-              ),
-            ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: const [
-                  Icon(
-                    Icons.screen_rotation_rounded,
-                    color: Color(0xFF00E676),
-                    size: 18,
-                  ),
-                  SizedBox(width: 8),
-                  Text(
-                    "MOTION TILT (DEFAULT)",
-                    style: TextStyle(
-                      fontWeight: FontWeight.w900,
-                      fontSize: 11,
-                      letterSpacing: 1.2,
-                      color: Color(0xFF00E676),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: _buildMiniControlPill(
-                      label: "CORRECT (+1)",
-                      detail: "Tilt Down 👇",
-                      color: const Color(0xFF00E676),
-                      isDark: isDark,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _buildMiniControlPill(
-                      label: "PASS (SKIP)",
-                      detail: "Tilt Up 👆",
-                      color: const Color(0xFFFF3567),
-                      isDark: isDark,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
+  Widget _buildHeroIllustration(
+    BuildContext context,
+    _OnboardingPageData data,
+    bool isDark,
+  ) {
+    // if (data.customGraphic != null) {
+    //   return data.customGraphic!;
+    // }
 
-        const SizedBox(height: 10),
+    final screenHeight = MediaQuery.sizeOf(context).height;
+    final illustrationHeight = (screenHeight * 0.28).clamp(180.0, 260.0);
+    final folder = isDark ? 'dark' : 'light';
+    final imagePath = 'assets/images/onboaring/$folder/${data.stepNumber}.webp';
 
-        // Tap Controls Section
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1E1E28) : Colors.white,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: const Color(0xFF29B6F6).withAlpha(120),
-              width: 1.5,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFF29B6F6).withAlpha(25),
-                blurRadius: 10,
-              ),
-            ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: const [
-                  Icon(
-                    Icons.touch_app_rounded,
-                    color: Color(0xFF29B6F6),
-                    size: 18,
-                  ),
-                  SizedBox(width: 8),
-                  Text(
-                    "TAP CONTROL (OPTION)",
-                    style: TextStyle(
-                      fontWeight: FontWeight.w900,
-                      fontSize: 11,
-                      letterSpacing: 1.2,
-                      color: Color(0xFF29B6F6),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: _buildMiniControlPill(
-                      label: "PASS (SKIP)",
-                      detail: "👈 Tap Left",
-                      color: const Color(0xFFFF3567),
-                      isDark: isDark,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _buildMiniControlPill(
-                      label: "CORRECT (+1)",
-                      detail: "Tap Right 👉",
-                      color: const Color(0xFF00E676),
-                      isDark: isDark,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildMiniControlPill({
-    required String label,
-    required String detail,
-    required Color color,
-    required bool isDark,
-  }) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      height: illustrationHeight,
       decoration: BoxDecoration(
-        color: color.withAlpha(isDark ? 65 : 45),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: color, width: 2.0),
-        boxShadow: [
-          BoxShadow(
-            color: color.withAlpha(isDark ? 50 : 30),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w900,
-              color: color,
-              letterSpacing: 0.8,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            detail,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w900,
-              color: isDark ? Colors.white : Colors.black,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildScorecardShareDemo(bool isDark) {
-    return Container(
-      width: double.infinity,
-      constraints: const BoxConstraints(maxWidth: 320),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E1E28) : Colors.white,
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(24),
         border: Border.all(
-          color: const Color(0xFFFFEA00).withAlpha(140),
-          width: 2,
+          color:
+              isDark ? Colors.white.withAlpha(45) : Colors.black.withAlpha(25),
+          width: 2.0,
         ),
         boxShadow: [
+          // 3D bottom bevel shadow
           BoxShadow(
-            color: const Color(0xFFFFEA00).withAlpha(40),
-            blurRadius: 18,
+            color: isDark ? const Color(0xFF0C091A) : Colors.black26,
+            offset: const Offset(0, 8),
+            blurRadius: 0,
+          ),
+          // Ambient theme glow
+          BoxShadow(
+            color: _accentColor.withAlpha(isDark ? 60 : 40),
+            blurRadius: 24,
             spreadRadius: 2,
           ),
         ],
       ),
-      child: Column(
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: const [
-                  Text("🏆", style: TextStyle(fontSize: 18)),
-                  SizedBox(width: 6),
-                  Text(
-                    "BUJHO SCORECARD",
-                    style: TextStyle(
-                      fontWeight: FontWeight.w900,
-                      fontSize: 11,
-                      letterSpacing: 1.5,
-                      color: Colors.amber,
-                    ),
-                  ),
-                ],
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(22),
+        child: Image.asset(
+          imagePath,
+          fit: BoxFit.contain,
+          cacheWidth: 800,
+          errorBuilder: (context, error, stackTrace) {
+            return Container(
+              width: 140,
+              height: 140,
+              decoration: BoxDecoration(
+                color: _accentColor.withAlpha(isDark ? 45 : 35),
+                shape: BoxShape.circle,
+                border: Border.all(color: _accentColor, width: 3.0),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: Colors.green.withAlpha(40),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Text(
-                  "+18 PTS",
-                  style: TextStyle(
-                    fontWeight: FontWeight.w900,
-                    fontSize: 11,
-                    color: Colors.greenAccent,
-                  ),
-                ),
+              child: Center(
+                child: Text("🎴", style: const TextStyle(fontSize: 60)),
               ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            decoration: BoxDecoration(
-              color: isDark ? Colors.black38 : Colors.grey.shade100,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: [
-                _buildScoreStat("🔥 5 STREAK", "MAX COMBO", Colors.orange),
-                _buildScoreStat("✅ 18/20", "ACCURACY", Colors.green),
-                _buildScoreStat("👑 LEGEND", "STATUS", Colors.amber),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFFFFEA00), Color(0xFFFF9100)],
-              ),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: const [
-                Icon(CupertinoIcons.share, size: 16, color: Colors.black),
-                SizedBox(width: 8),
-                Text(
-                  "SHARE SCORECARD TO SOCIALS",
-                  style: TextStyle(
-                    fontWeight: FontWeight.w900,
-                    fontSize: 11,
-                    color: Colors.black,
-                    letterSpacing: 0.8,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+            );
+          },
+        ),
       ),
-    );
-  }
-
-  Widget _buildScoreStat(String val, String label, Color color) {
-    return Column(
-      children: [
-        Text(
-          val,
-          style: TextStyle(
-            fontWeight: FontWeight.w900,
-            fontSize: 11,
-            color: color,
-          ),
-        ),
-        Text(
-          label,
-          style: const TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 8,
-            color: Colors.grey,
-          ),
-        ),
-      ],
     );
   }
 }
 
+const Color _accentColor = Color(0xFFFFEA00);
+
 class _OnboardingPageData {
+  final int stepNumber;
   final String badgeText;
   final String title;
   final String description;
-  final String iconEmoji;
-  final Color themeColor;
-  final Widget? customGraphic;
 
   const _OnboardingPageData({
+    required this.stepNumber,
     required this.badgeText,
     required this.title,
     required this.description,
-    this.iconEmoji = "",
-    required this.themeColor,
-    this.customGraphic,
   });
 }

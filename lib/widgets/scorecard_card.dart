@@ -65,11 +65,12 @@ class ScorecardCard extends StatelessWidget {
         ? deckName!.trim()
         : 'Corporate Chaos';
 
-    final answeredWords =
-        scoreMap?.entries
-            .where((e) => e.value == "Correct" || e.value == "Pass")
-            .toList() ??
-        [];
+    final allEntries = scoreMap?.entries.toList() ?? [];
+    final correctEntries =
+        allEntries.where((e) => e.value == "Correct").toList();
+    final passedEntries =
+        allEntries.where((e) => e.value != "Correct").toList();
+    final answeredWords = allEntries;
 
     return Container(
       width: 360,
@@ -118,7 +119,7 @@ class ScorecardCard extends StatelessWidget {
                 shape: BoxShape.circle,
                 boxShadow: [
                   BoxShadow(
-                    color: (isTeamMode ? AppTheme.teamBColor : Colors.amber)
+                    color: (isTeamMode ? AppTheme.teamBColor : AppTheme.goldAccentColor)
                         .withAlpha(effectiveIsDark ? 51 : 22),
                     blurRadius: 65,
                     spreadRadius: 15,
@@ -195,7 +196,7 @@ class ScorecardCard extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: effectiveIsDark
                             ? AppTheme.darkPrimaryColor.withAlpha(25)
-                            : Colors.amber.withAlpha(35),
+                            : AppTheme.goldAccentColor.withAlpha(35),
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(
                           color: primaryAccent
@@ -573,7 +574,7 @@ class ScorecardCard extends StatelessWidget {
                               CupertinoIcons.star_fill,
                               size: 24,
                               color: isEarned
-                                  ? Colors.amber
+                                  ? AppTheme.goldAccentColor
                                   : (effectiveIsDark
                                       ? const Color(0xFF4A5264)
                                       : const Color(0xFFD1D5DB)),
@@ -676,14 +677,7 @@ class ScorecardCard extends StatelessWidget {
                       if (answeredWords.isNotEmpty) ...[
                         Builder(
                           builder: (context) {
-                            final correctEntries =
-                                answeredWords
-                                    .where((e) => e.value == "Correct")
-                                    .toList();
-                            final passedEntries =
-                                answeredWords
-                                    .where((e) => e.value == "Pass")
-                                    .toList();
+                            // Use top-level partitioned correctEntries and passedEntries
 
                             return Container(
                               width: double.infinity,
@@ -1016,7 +1010,7 @@ class ScorecardCard extends StatelessWidget {
                         ),
                         const SizedBox(width: 6),
                         Text(
-                          '#BujhoGame • bujho.vercel.app',
+                          '#BujhoGame',
                           style: TextStyle(
                             color: textMuted,
                             fontSize: 10,

@@ -46,11 +46,11 @@ class DeckSyncService {
 
   Duration get checkInterval => Duration(hours: AppConfig.syncIntervalHours);
 
-  Future<void> bootstrap() async {
+  Future<void> bootstrap({bool forceAsset = false}) async {
     _decksBox ??= await Hive.openBox<DeckHive>(HiveBoxes.decks);
     _appMetaBox ??= await Hive.openBox<dynamic>(HiveBoxes.appMeta);
     await _cooldownStore.init();
-    await _bootstrap.seedIfEmpty();
+    await _bootstrap.seedIfEmpty(force: forceAsset);
     await _migration.migrateIfNeeded();
   }
 
@@ -59,7 +59,7 @@ class DeckSyncService {
   }
 
   Future<SyncResult> checkForUpdates({bool force = false}) async {
-    await bootstrap();
+    await bootstrap(forceAsset: force);
 
     final nowMs = DateTime.now().millisecondsSinceEpoch;
     final lastAttempt =

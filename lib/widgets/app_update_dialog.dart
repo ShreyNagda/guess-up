@@ -27,9 +27,23 @@ class AppUpdateDialog extends StatelessWidget {
   Future<void> _handleLaunchStore() async {
     GameAudioEngine().extraLightImpact();
     try {
-      final uri = Uri.parse(updateInfo.updateUrl);
-      if (await canLaunchUrl(uri)) {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      final marketUri = Uri.parse(
+        'market://details?id=com.shreynagda.guess_up',
+      );
+      if (await canLaunchUrl(marketUri)) {
+        await launchUrl(marketUri, mode: LaunchMode.externalApplication);
+        return;
+      }
+    } catch (_) {}
+
+    try {
+      final webUri = Uri.parse(
+        updateInfo.updateUrl.isNotEmpty
+            ? updateInfo.updateUrl
+            : AppConfig.defaultPlayStoreUrl,
+      );
+      if (await canLaunchUrl(webUri)) {
+        await launchUrl(webUri, mode: LaunchMode.externalApplication);
       }
     } catch (e) {
       debugPrint('[AppUpdateDialog] Error launching store URL: $e');
@@ -124,7 +138,8 @@ class AppUpdateDialog extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w800,
-                      color: isDark ? Colors.amberAccent : Colors.amber.shade900,
+                      color:
+                          isDark ? Colors.amberAccent : Colors.amber.shade900,
                       letterSpacing: 0.4,
                     ),
                   ),
@@ -142,6 +157,83 @@ class AppUpdateDialog extends StatelessWidget {
                     color: isDark ? Colors.white70 : Colors.black54,
                   ),
                 ),
+
+                // What's New bullet points (if available)
+                if (updateInfo.whatsNew.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color:
+                          isDark
+                              ? Colors.white.withAlpha(10)
+                              : Colors.black.withAlpha(8),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color:
+                            isDark
+                                ? Colors.white.withAlpha(20)
+                                : Colors.black12,
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          "WHAT'S NEW",
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 1.0,
+                            color:
+                                isDark
+                                    ? Colors.amberAccent
+                                    : Colors.amber.shade900,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        ...updateInfo.whatsNew.map(
+                          (item) => Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 2.0),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  "• ",
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    color:
+                                        isDark
+                                            ? Colors.amberAccent
+                                            : Colors.amber.shade800,
+                                  ),
+                                ),
+                                Expanded(
+                                  child: Text(
+                                    item,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color:
+                                          isDark
+                                              ? Colors.white.withAlpha(220)
+                                              : Colors.black87,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+
                 const SizedBox(height: 20),
 
                 // Primary CTA: Update Now
@@ -149,6 +241,7 @@ class AppUpdateDialog extends StatelessWidget {
                   width: double.infinity,
                   height: 52,
                   child: BouncyGameButton(
+                    tooltipMessage: "Update Now",
                     onTap: _handleLaunchStore,
                     child: Container(
                       decoration: BoxDecoration(

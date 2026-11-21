@@ -27,24 +27,20 @@ class DeckAssetBootstrap {
   Future<void> seedIfEmpty({bool force = false}) async {
     await _initBoxes();
 
+    final lastSeededBuild =
+        (_appMetaBox!.get(AppMetaKeys.bundledBuildNumber) as int?) ?? 0;
     final hasSeeded = _appMetaBox!.get(_bundledDataVersionKey) == true;
+    final isBoxEmpty = _decksBox!.isEmpty;
+    final currentBuild = AppConfig.buildNumber;
 
-    // If box already has decks and data.json v3 has been seeded, skip unless forced
-    if (_decksBox!.isNotEmpty && hasSeeded && !force) {
+    // Trigger smart update if box is empty, never seeded, app build number increased, or forced
+    final shouldUpdate =
+        isBoxEmpty || !hasSeeded || lastSeededBuild < currentBuild || force;
+    if (!shouldUpdate) {
       return;
     }
 
-    // Preserve user custom decks, but remove old bundled data to ensure fresh seed
-    final customDecks =
-        _decksBox!.values.where((d) => d.id.startsWith('custom')).toList();
-
-    await _decksBox!.clear();
-
-    for (final custom in customDecks) {
-      await _decksBox!.put(custom.id, custom);
-    }
-
-    await seedFromAsset();
+    await smartUpsertFromAsset();
   }
 
   Future<void> forceReseed() async {
@@ -52,6 +48,10 @@ class DeckAssetBootstrap {
   }
 
   Future<void> seedFromAsset() async {
+    await smartUpsertFromAsset();
+  }
+
+  Future<void> smartUpsertFromAsset() async {
     await _initBoxes();
 
     try {
@@ -74,7 +74,9 @@ class DeckAssetBootstrap {
           AppConfig.hiveSchemaVersion;
       final decksRaw = (rootMap['decks'] as List?) ?? <dynamic>[];
 
-      int count = 0;
+      int addedCount = 0;
+      int updatedCount = 0;
+
       for (final item in decksRaw) {
         if (item is! Map) {
           continue;
@@ -88,26 +90,46 @@ class DeckAssetBootstrap {
 
         Deck.validateDeckId(id);
 
-        final deck = DeckMapper.fromFirestore(id, deckMap).copyWith(
+        final bundledDeck = DeckMapper.fromFirestore(id, deckMap).copyWith(
           version: (deckMap['version'] as num?)?.toInt() ?? 1,
           updatedAt: null,
           lastSyncedAt: null,
         );
 
-        await _decksBox!.put(id, DeckMapper.toHive(deck));
-        count++;
+        final existing = _decksBox!.get(id);
+        if (existing == null) {
+          await _decksBox!.put(id, DeckMapper.toHive(bundledDeck));
+          addedCount++;
+        } else if (!existing.id.startsWith('custom')) {
+          // Compare version or word list updates
+          final existingVersion = existing.version;
+          final bundledVersion = bundledDeck.version;
+          final isContentNewer = bundledVersion >= existingVersion;
+
+          if (isContentNewer) {
+            await _decksBox!.put(id, DeckMapper.toHive(bundledDeck));
+            // Invalidate stale cooldowns so players get fresh words right away
+            await _cooldownsBox!.delete(id);
+            updatedCount++;
+          }
+        }
       }
 
       final nowMs = DateTime.now().millisecondsSinceEpoch;
       await _appMetaBox!.put(_bundledDataVersionKey, true);
       await _appMetaBox!.put(AppMetaKeys.bundledSeededMs, nowMs);
       await _appMetaBox!.put(AppMetaKeys.bundledSchemaVersion, schemaVersion);
+      await _appMetaBox!.put(
+        AppMetaKeys.bundledBuildNumber,
+        AppConfig.buildNumber,
+      );
+
       debugPrint(
-        '[DeckAssetBootstrap] Successfully populated $count decks into Hive box from $_assetPath',
+        '[DeckAssetBootstrap] Smart upsert completed: $addedCount added, $updatedCount updated from $_assetPath',
       );
     } catch (e, st) {
       debugPrint(
-        '[DeckAssetBootstrap] Error populating from $_assetPath: $e\n$st',
+        '[DeckAssetBootstrap] Error during smart upsert from $_assetPath: $e\n$st',
       );
     }
   }
@@ -119,11 +141,19 @@ class DeckAssetBootstrap {
 
     await _initBoxes();
 
+    final customDecks =
+        _decksBox!.values.where((d) => d.id.startsWith('custom')).toList();
+
     await _decksBox!.clear();
     await _cooldownsBox!.clear();
     await _appMetaBox!.delete(AppMetaKeys.lastFullCheckMs);
+    await _appMetaBox!.delete(AppMetaKeys.bundledBuildNumber);
     await _appMetaBox!.delete(_bundledDataVersionKey);
 
-    await seedFromAsset();
+    for (final custom in customDecks) {
+      await _decksBox!.put(custom.id, custom);
+    }
+
+    await smartUpsertFromAsset();
   }
 }

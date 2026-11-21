@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:guess_up/services/audio_service.dart';
@@ -16,8 +17,7 @@ class TeamCustomizationModal extends StatefulWidget {
     String cyanEmoji,
     String magentaName,
     String magentaEmoji,
-  )
-  onSave;
+  ) onSave;
 
   const TeamCustomizationModal({
     super.key,
@@ -39,26 +39,24 @@ class TeamCustomizationModal extends StatefulWidget {
       String cyanEmoji,
       String magentaName,
       String magentaEmoji,
-    )
-    onSave,
+    ) onSave,
   }) async {
     await showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder:
-          (context) => Padding(
-            padding: EdgeInsets.only(
-              bottom: MediaQuery.of(context).viewInsets.bottom,
-            ),
-            child: TeamCustomizationModal(
-              currentCyanName: currentCyanName,
-              currentCyanEmoji: currentCyanEmoji,
-              currentMagentaName: currentMagentaName,
-              currentMagentaEmoji: currentMagentaEmoji,
-              onSave: onSave,
-            ),
-          ),
+      builder: (context) => Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.of(context).viewInsets.bottom,
+        ),
+        child: TeamCustomizationModal(
+          currentCyanName: currentCyanName,
+          currentCyanEmoji: currentCyanEmoji,
+          currentMagentaName: currentMagentaName,
+          currentMagentaEmoji: currentMagentaEmoji,
+          onSave: onSave,
+        ),
+      ),
     );
   }
 
@@ -73,59 +71,38 @@ class _TeamCustomizationModalState extends State<TeamCustomizationModal> {
   late String _selectedCyanEmoji;
   late String _selectedMagentaEmoji;
 
-  // Unique Team Avatar Emojis reserved specifically for Team Avatars
-  static const List<String> _baseCyanEmojiOptions = [
-    '⚡',
-    '🐺',
-    '🦅',
-    '🦈',
-    '🛡️',
-    '⚔️',
-    '🥊',
-    '🎯',
-    '🐼',
-    '🌀',
-    '👑',
-    '🦡',
+  // Exactly 8 curated emojis for team identities
+  static const List<String> _poolOf8Emojis = [
+    '⚡', // Electric
+    '🔥', // Flame
+    '🐺', // Wolf
+    '🦁', // Lion
+    '👑', // Crown
+    '🚀', // Rocket
+    '🎯', // Target
+    '🥊', // Boxing Glove
   ];
-  static const List<String> _baseMagentaEmojiOptions = [
-    '🔥',
-    '🐉',
-    '🦁',
-    '🥷',
-    '👾',
-    '🛸',
-    '🚀',
-    '💣',
-    '🐆',
-    '🦦',
-    '🪐',
-    '🦊',
-  ];
-
-  List<String> get _cyanEmojiOptions {
-    if (!_baseCyanEmojiOptions.contains(_selectedCyanEmoji)) {
-      return [_selectedCyanEmoji, ..._baseCyanEmojiOptions];
-    }
-    return _baseCyanEmojiOptions;
-  }
-
-  List<String> get _magentaEmojiOptions {
-    if (!_baseMagentaEmojiOptions.contains(_selectedMagentaEmoji)) {
-      return [_selectedMagentaEmoji, ..._baseMagentaEmojiOptions];
-    }
-    return _baseMagentaEmojiOptions;
-  }
 
   @override
   void initState() {
     super.initState();
     _cyanNameController = TextEditingController(text: widget.currentCyanName);
-    _magentaNameController = TextEditingController(
-      text: widget.currentMagentaName,
-    );
-    _selectedCyanEmoji = widget.currentCyanEmoji;
-    _selectedMagentaEmoji = widget.currentMagentaEmoji;
+    _magentaNameController = TextEditingController(text: widget.currentMagentaName);
+
+    _selectedCyanEmoji = _poolOf8Emojis.contains(widget.currentCyanEmoji)
+        ? widget.currentCyanEmoji
+        : _poolOf8Emojis[0];
+
+    _selectedMagentaEmoji = _poolOf8Emojis.contains(widget.currentMagentaEmoji)
+        ? widget.currentMagentaEmoji
+        : _poolOf8Emojis[1];
+
+    if (_selectedCyanEmoji == _selectedMagentaEmoji) {
+      _selectedMagentaEmoji = _poolOf8Emojis.firstWhere(
+        (e) => e != _selectedCyanEmoji,
+        orElse: () => _poolOf8Emojis[1],
+      );
+    }
   }
 
   @override
@@ -133,6 +110,13 @@ class _TeamCustomizationModalState extends State<TeamCustomizationModal> {
     _cyanNameController.dispose();
     _magentaNameController.dispose();
     super.dispose();
+  }
+
+  String _getRandomEmoji({required String exclude}) {
+    final available = _poolOf8Emojis.where((e) => e != exclude).toList();
+    if (available.isEmpty) return _poolOf8Emojis[0];
+    final random = Random();
+    return available[random.nextInt(available.length)];
   }
 
   void _randomizeCyanTeam() {
@@ -143,7 +127,7 @@ class _TeamCustomizationModalState extends State<TeamCustomizationModal> {
     );
     setState(() {
       _cyanNameController.text = team.name;
-      _selectedCyanEmoji = team.emoji;
+      _selectedCyanEmoji = _getRandomEmoji(exclude: _selectedMagentaEmoji);
     });
   }
 
@@ -155,30 +139,29 @@ class _TeamCustomizationModalState extends State<TeamCustomizationModal> {
     );
     setState(() {
       _magentaNameController.text = team.name;
-      _selectedMagentaEmoji = team.emoji;
+      _selectedMagentaEmoji = _getRandomEmoji(exclude: _selectedCyanEmoji);
     });
   }
 
   void _randomizeBothTeams() {
     GameAudioEngine().mediumImpact();
     final pair = TeamGeneratorService.getRandomPair();
+    final shuffled = List<String>.from(_poolOf8Emojis)..shuffle(Random());
     setState(() {
       _cyanNameController.text = pair.teamCyan.name;
-      _selectedCyanEmoji = pair.teamCyan.emoji;
+      _selectedCyanEmoji = shuffled[0];
       _magentaNameController.text = pair.teamMagenta.name;
-      _selectedMagentaEmoji = pair.teamMagenta.emoji;
+      _selectedMagentaEmoji = shuffled[1];
     });
   }
 
   void _handleSave() {
-    final cyanName =
-        _cyanNameController.text.trim().isEmpty
-            ? 'Team Cyan'
-            : _cyanNameController.text.trim();
-    final magentaName =
-        _magentaNameController.text.trim().isEmpty
-            ? 'Team Magenta'
-            : _magentaNameController.text.trim();
+    final cyanName = _cyanNameController.text.trim().isEmpty
+        ? 'Team Cyan'
+        : _cyanNameController.text.trim();
+    final magentaName = _magentaNameController.text.trim().isEmpty
+        ? 'Team Magenta'
+        : _magentaNameController.text.trim();
 
     final storage = GameStorageService();
     storage.setTeamCyanName(cyanName);
@@ -203,22 +186,24 @@ class _TeamCustomizationModalState extends State<TeamCustomizationModal> {
 
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF141927) : Colors.white,
+        color: isDark ? AppTheme.darkModalColor : Colors.white,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withAlpha(isDark ? 150 : 50),
+            color: Colors.black.withAlpha(isDark ? 160 : 60),
             blurRadius: 30,
             spreadRadius: 5,
           ),
         ],
       ),
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-      child: SingleChildScrollView(
+      child: SafeArea(
+        top: false,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // Modal Header
             Row(
               children: [
                 IconButton(
@@ -248,19 +233,22 @@ class _TeamCustomizationModalState extends State<TeamCustomizationModal> {
                       vertical: 8,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.amber.withAlpha(isDark ? 50 : 35),
+                      color: AppTheme.darkPrimaryColor.withAlpha(isDark ? 50 : 35),
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: Colors.amber, width: 1.5),
+                      border: Border.all(
+                        color: AppTheme.darkPrimaryColor,
+                        width: 1.5,
+                      ),
                     ),
-                    child: const Row(
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          'RANDOMIZE',
+                          '🎲 RANDOMIZE',
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w900,
-                            color: Colors.amber,
+                            color: isDark ? AppTheme.darkPrimaryColor : const Color(0xFFB45309),
                             letterSpacing: 0.5,
                           ),
                         ),
@@ -270,47 +258,37 @@ class _TeamCustomizationModalState extends State<TeamCustomizationModal> {
                 ),
               ],
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 20),
 
-            // --- Team 1 (Cyan Team) Section ---
-            _buildTeamSection(
+            // Team 1 (Cyan Team) Input Card
+            _buildTeamCard(
               title: 'Team 1 (Cyan)',
               color: AppTheme.teamAColor,
               nameController: _cyanNameController,
               selectedEmoji: _selectedCyanEmoji,
-              emojiOptions: _cyanEmojiOptions,
-              onEmojiSelected: (emoji) {
-                setState(() => _selectedCyanEmoji = emoji);
-                GameAudioEngine().extraLightImpact();
-              },
               onRandomize: _randomizeCyanTeam,
               isDark: isDark,
             ),
 
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
 
-            // --- Team 2 (Magenta Team) Section ---
-            _buildTeamSection(
+            // Team 2 (Magenta Team) Input Card
+            _buildTeamCard(
               title: 'Team 2 (Magenta)',
               color: AppTheme.teamBColor,
               nameController: _magentaNameController,
               selectedEmoji: _selectedMagentaEmoji,
-              emojiOptions: _magentaEmojiOptions,
-              onEmojiSelected: (emoji) {
-                setState(() => _selectedMagentaEmoji = emoji);
-                GameAudioEngine().extraLightImpact();
-              },
               onRandomize: _randomizeMagentaTeam,
               isDark: isDark,
             ),
 
-            const SizedBox(height: 28),
+            const SizedBox(height: 24),
 
             // Save Button
             BouncyGameButton(
               onTap: _handleSave,
               child: Container(
-                height: 56,
+                height: 54,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: AppTheme.darkPrimaryColor,
@@ -331,20 +309,18 @@ class _TeamCustomizationModalState extends State<TeamCustomizationModal> {
                 ),
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildTeamSection({
+  Widget _buildTeamCard({
     required String title,
     required Color color,
     required TextEditingController nameController,
     required String selectedEmoji,
-    required List<String> emojiOptions,
-    required Function(String) onEmojiSelected,
     required VoidCallback onRandomize,
     required bool isDark,
   }) {
@@ -395,18 +371,14 @@ class _TeamCustomizationModalState extends State<TeamCustomizationModal> {
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(color: color.withAlpha(120)),
                   ),
-                  child: Row(
-                    children: [
-                      Text(
-                        'ROLL',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w900,
-                          color: color,
-                          letterSpacing: 0.5,
-                        ),
-                      ),
-                    ],
+                  child: Text(
+                    '🎲 ROLL',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w900,
+                      color: color,
+                      letterSpacing: 0.5,
+                    ),
                   ),
                 ),
               ),
@@ -414,7 +386,7 @@ class _TeamCustomizationModalState extends State<TeamCustomizationModal> {
           ),
           const SizedBox(height: 12),
 
-          // Team Name Input
+          // Team Name Input with stable emoji prefix
           TextField(
             controller: nameController,
             style: TextStyle(
@@ -427,16 +399,16 @@ class _TeamCustomizationModalState extends State<TeamCustomizationModal> {
               hintStyle: TextStyle(
                 color: isDark ? Colors.grey[500] : Colors.grey[400],
               ),
-              prefixIcon: Padding(
-                padding: const EdgeInsets.all(12),
+              prefixIcon: Container(
+                width: 44,
+                alignment: Alignment.center,
                 child: Text(
                   selectedEmoji,
-                  style: const TextStyle(fontSize: 20),
+                  style: const TextStyle(fontSize: 22),
                 ),
               ),
               filled: true,
-              fillColor:
-                  isDark ? const Color(0xFF1E2538) : Colors.grey.shade100,
+              fillColor: isDark ? const Color(0xFF1E2538) : Colors.grey.shade100,
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: 16,
                 vertical: 14,
@@ -450,57 +422,6 @@ class _TeamCustomizationModalState extends State<TeamCustomizationModal> {
                 borderSide: BorderSide(color: color, width: 2),
               ),
             ),
-          ),
-          const SizedBox(height: 12),
-
-          // Emoji Avatar Grid
-          const Text(
-            'SELECT TEAM AVATAR EMOJI',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: Colors.grey,
-              letterSpacing: 0.5,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children:
-                emojiOptions.map((emoji) {
-                  final isSelected = emoji == selectedEmoji;
-                  return GestureDetector(
-                    onTap: () => onEmojiSelected(emoji),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color:
-                            isSelected
-                                ? color.withAlpha(60)
-                                : (isDark
-                                    ? const Color(0xFF1E2538)
-                                    : Colors.white),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: isSelected ? color : Colors.transparent,
-                          width: 2,
-                        ),
-                        boxShadow:
-                            isSelected
-                                ? [
-                                  BoxShadow(
-                                    color: color.withAlpha(100),
-                                    blurRadius: 8,
-                                  ),
-                                ]
-                                : [],
-                      ),
-                      child: Text(emoji, style: const TextStyle(fontSize: 22)),
-                    ),
-                  );
-                }).toList(),
           ),
         ],
       ),
