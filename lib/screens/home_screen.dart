@@ -153,10 +153,11 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _reloadDecksFromBox() async {
     if (_decksBox == null || !_decksBox!.isOpen) return;
 
-    List<Deck> list = _decksBox!.values
-        .where((hive) => hive.isAvailable)
-        .map((hive) => DeckMapper.fromHive(hive))
-        .toList();
+    List<Deck> list =
+        _decksBox!.values
+            .where((hive) => hive.isAvailable)
+            .map((hive) => DeckMapper.fromHive(hive))
+            .toList();
 
     // If Hive has no regular decks (e.g. offline first launch), use JSON fallback in memory
     if (list.isEmpty) {
@@ -984,6 +985,7 @@ class _HomeScreenState extends State<HomeScreen> {
       padding: EdgeInsets.symmetric(horizontal: 16),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
+        spacing: 10,
         children: [
           ...filters.map((filter) {
             final isSelected = _activeFilter == filter.$1;
@@ -1010,7 +1012,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         isSelected
                             ? (isDark ? Colors.amberAccent : primaryColor)
                             : (isDark ? const Color(0xFF1E1938) : Colors.white),
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(20),
                     border: Border.all(
                       color:
                           isSelected
@@ -1787,7 +1789,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                             child: Center(
                               child: Text(
-                                "SOLO",
+                                "1 vs ALL",
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w900,
@@ -1891,7 +1893,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ],
-
               const SizedBox(width: 8),
 
               // Shuffle Icon Button (🎲)
@@ -1925,7 +1926,6 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ],
           ),
-
           if (_isTeamMode) ...[
             const SizedBox(height: 10),
             GestureDetector(
@@ -1951,44 +1951,44 @@ class _HomeScreenState extends State<HomeScreen> {
                     Expanded(
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Flexible(
-                            child: Text(
-                              '${_storageService.teamCyanEmoji} ${_storageService.teamCyanName}',
-                              style: TextStyle(
-                                color: AppTheme.teamAColor,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 13,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            '${_storageService.teamCyanEmoji} ${_storageService.teamCyanName}',
+                            style: TextStyle(
+                              color: AppTheme.teamAColor,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 13,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 6),
+                          child: Text(
+                            'vs',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: Colors.grey,
+                              fontWeight: FontWeight.bold,
                             ),
                           ),
-                          const Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 6),
-                            child: Text(
-                              'vs',
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: Colors.grey,
-                                fontWeight: FontWeight.bold,
-                              ),
+                        ),
+                        Flexible(
+                          child: Text(
+                            '${_storageService.teamMagentaEmoji} ${_storageService.teamMagentaName}',
+                            style: TextStyle(
+                              color: AppTheme.teamBColor,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 13,
                             ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          Flexible(
-                            child: Text(
-                              '${_storageService.teamMagentaEmoji} ${_storageService.teamMagentaName}',
-                              style: TextStyle(
-                                color: AppTheme.teamBColor,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 13,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
+                    ),
                     ),
                     const SizedBox(width: 5),
                     BouncyGameButton(

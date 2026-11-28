@@ -56,7 +56,8 @@ class _CreateCustomDeckScreenState extends State<CreateCustomDeckScreen> {
       _words = List.from(widget.existingDeck!.words);
       _wordsInputController.text = _words.join('\n');
     } else {
-      final presets = List<Map<String, String>>.from(_gradientPresets)..shuffle();
+      final presets = List<Map<String, String>>.from(_gradientPresets)
+        ..shuffle();
       _startColorHex = presets.first['start']!;
       _endColorHex = presets.first['end']!;
     }
@@ -165,7 +166,6 @@ class _CreateCustomDeckScreenState extends State<CreateCustomDeckScreen> {
     if (!mounted) return;
     Navigator.of(context).pop(true);
   }
-
 
   String _buildAiPrompt() {
     final topic =
@@ -329,59 +329,6 @@ class _CreateCustomDeckScreenState extends State<CreateCustomDeckScreen> {
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: BouncyGameButton(
-          onTap: () => Navigator.of(context).pop(),
-          child: Container(
-            margin: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF261F47) : Colors.white,
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: isDark ? Colors.white24 : Colors.black12,
-              ),
-            ),
-            child: Icon(
-              CupertinoIcons.chevron_back,
-              size: 18,
-              color: textColor,
-            ),
-          ),
-        ),
-        title: Text(
-          widget.existingDeck != null ? "EDIT DECK" : "CREATE DECK",
-          style: theme.textTheme.headlineSmall?.copyWith(
-            fontWeight: FontWeight.w900,
-            letterSpacing: 2.0,
-            color: textColor,
-          ),
-        ),
-        centerTitle: true,
-        actions: [
-          BouncyGameButton(
-            onTap: () => _showTutorialDialog(isDark, textColor),
-            child: Container(
-              margin: const EdgeInsets.all(8),
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF261F47) : Colors.white,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: isDark ? Colors.white24 : Colors.black12,
-                ),
-              ),
-              child: Icon(
-                Icons.info_outline_rounded,
-                size: 20,
-                color: textColor,
-              ),
-            ),
-          ),
-        ],
-      ),
       body: AmbientBackground(
         ambientColor: const Color(0xFFFFEA00),
         child: SafeArea(
@@ -392,6 +339,66 @@ class _CreateCustomDeckScreenState extends State<CreateCustomDeckScreen> {
             ),
             child: Column(
               children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      BouncyGameButton(
+                        onTap: () => Navigator.of(context).pop(),
+                        child: Container(
+                          margin: const EdgeInsets.all(8),
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color:
+                                isDark ? const Color(0xFF261F47) : Colors.white,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: isDark ? Colors.white24 : Colors.black12,
+                            ),
+                          ),
+                          child: Icon(
+                            CupertinoIcons.chevron_back,
+                            size: 18,
+                            color: textColor,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        widget.existingDeck != null
+                            ? "EDIT DECK"
+                            : "CREATE DECK",
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 2.0,
+                          color: textColor,
+                        ),
+                      ),
+                      BouncyGameButton(
+                        onTap: () => _showTutorialDialog(isDark, textColor),
+                        child: Container(
+                          margin: const EdgeInsets.all(8),
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color:
+                                isDark ? const Color(0xFF261F47) : Colors.white,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: isDark ? Colors.white24 : Colors.black12,
+                            ),
+                          ),
+                          child: Icon(
+                            Icons.info_outline_rounded,
+                            size: 20,
+                            color: textColor,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
                 Expanded(
                   child: ListView(
                     physics: const BouncingScrollPhysics(),

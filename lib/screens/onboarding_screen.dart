@@ -116,7 +116,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         badgeText: "PICK YOUR VIBE",
         title: "CHOOSE YOUR FAVORITE DECK",
         description:
-            "Bollywood, Cricket, Food, and more—pick any fun deck or create your own! Play Solo or start a Team battle.",
+            "Bollywood, Cricket, Food, and more—pick any fun deck or create your own! Play 1 vs All or start a Team battle.",
       ),
       _OnboardingPageData(
         stepNumber: 2,

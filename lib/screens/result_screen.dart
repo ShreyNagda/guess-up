@@ -184,11 +184,18 @@ class _ResultScreenState extends State<ResultScreen> {
             ).create();
         await file.writeAsBytes(pngBytes);
         final xFile = XFile(file.path);
+        final deck =
+            widget.selectedDecks?.isNotEmpty == true
+                ? widget.selectedDecks!.first
+                : null;
+        final deckLabel =
+            deck != null ? '${deck.name} ${deck.icon}'.trim() : 'a deck';
+        final pointWord = _currentScore == 1 ? 'point' : 'points';
         await SharePlus.instance.share(
           ShareParams(
             files: [xFile],
             text:
-                '🎉 Scored $_currentScore pts in Bujho!\n\nDownload now: ${AppConfig.defaultPlayStoreUrl}',
+                '🎉 Scored $_currentScore $pointWord in $deckLabel on Bujho!\n\nDownload now: ${AppConfig.defaultPlayStoreUrl}',
           ),
         );
       }
@@ -458,7 +465,9 @@ class _ResultScreenState extends State<ResultScreen> {
                                 vertical: 10,
                               ),
                               decoration: BoxDecoration(
-                                color: AppTheme.teamAColor.withAlpha(isDark ? 28 : 20),
+                                color: AppTheme.teamAColor.withAlpha(
+                                  isDark ? 28 : 20,
+                                ),
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(
                                   color:
@@ -501,7 +510,10 @@ class _ResultScreenState extends State<ResultScreen> {
                                     style: TextStyle(
                                       fontWeight: FontWeight.w700,
                                       fontSize: 9.5,
-                                      color: isDark ? Colors.white60 : Colors.black54,
+                                      color:
+                                          isDark
+                                              ? Colors.white60
+                                              : Colors.black54,
                                     ),
                                   ),
                                 ],
@@ -509,9 +521,14 @@ class _ResultScreenState extends State<ResultScreen> {
                             ),
                           ),
                           Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8.0,
+                            ),
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 3,
+                              ),
                               decoration: BoxDecoration(
                                 color: isDark ? Colors.white10 : Colors.black12,
                                 borderRadius: BorderRadius.circular(6),
@@ -535,7 +552,9 @@ class _ResultScreenState extends State<ResultScreen> {
                                 vertical: 10,
                               ),
                               decoration: BoxDecoration(
-                                color: AppTheme.teamBColor.withAlpha(isDark ? 28 : 20),
+                                color: AppTheme.teamBColor.withAlpha(
+                                  isDark ? 28 : 20,
+                                ),
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(
                                   color:
@@ -578,7 +597,10 @@ class _ResultScreenState extends State<ResultScreen> {
                                     style: TextStyle(
                                       fontWeight: FontWeight.w700,
                                       fontSize: 9.5,
-                                      color: isDark ? Colors.white60 : Colors.black54,
+                                      color:
+                                          isDark
+                                              ? Colors.white60
+                                              : Colors.black54,
                                     ),
                                   ),
                                 ],
@@ -742,7 +764,7 @@ class _ResultScreenState extends State<ResultScreen> {
                       gameModeText:
                           widget.teamMatchState != null
                               ? 'Team Battle • ${widget.time}s'
-                              : 'Solo • ${widget.time}s',
+                              : '1 vs All • ${widget.time}s',
                       isDark: isDark,
                     ),
                   ),
