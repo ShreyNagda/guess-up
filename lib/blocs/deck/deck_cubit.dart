@@ -1,32 +1,33 @@
 import 'dart:async';
-import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:guess_up/blocs/deck/deck_state.dart';
 import 'package:guess_up/data/local/hive/deck_hive.dart';
 import 'package:guess_up/data/local/hive/hive_boxes.dart';
 import 'package:guess_up/data/mappers/deck_mappers.dart';
-import 'package:guess_up/data/sync/deck_sync_service.dart';
+import 'package:guess_up/data/repositories/deck_repository.dart';
 import 'package:guess_up/domain/models/deck.dart';
 import 'package:guess_up/services/storage_service.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 class DeckCubit extends Cubit<DeckState> {
   final GameStorageService storageService;
-  final DeckSyncService syncService;
+  final DeckRepository _deckRepository;
 
   Box<DeckHive>? _decksBox;
   StreamSubscription<BoxEvent>? _boxSubscription;
 
-  DeckCubit({
-    required this.storageService,
-    DeckSyncService? syncService,
-  })  : syncService = syncService ?? DeckSyncService(),
-        super(DeckLoadingState());
+  DeckCubit({required this.storageService, DeckRepository? deckRepository})
+    : _deckRepository = deckRepository ?? DeckRepository(),
+      super(DeckLoadingState());
 
   Future<void> loadDecks() async {
     _decksBox ??= await Hive.openBox<DeckHive>(HiveBoxes.decks);
 
-    final decks = _getSortedDecksFromBox();
+    List<Deck> decks = _getSortedDecksFromBox();
+    if (decks.isEmpty) {
+      decks = _sortDecks(await _deckRepository.loadDecks());
+    }
+
     final persistedIds = storageService.getLastDeckIds().toSet();
 
     final Set<String> selectedDeckIds = <String>{};
@@ -41,12 +42,14 @@ class DeckCubit extends Cubit<DeckState> {
       await storageService.setLastDeckIds([decks.first.id]);
     }
 
-    emit(DeckLoadedState(
-      decks: decks,
-      selectedDeckIds: selectedDeckIds,
-      focusedIndex: 0,
-      syncStatus: SyncStatus.idle,
-    ));
+    emit(
+      DeckLoadedState(
+        decks: decks,
+        selectedDeckIds: selectedDeckIds,
+        focusedIndex: 0,
+        syncStatus: SyncStatus.idle,
+      ),
+    );
 
     _boxSubscription?.cancel();
     _boxSubscription = _decksBox!.watch().listen((_) {
@@ -72,28 +75,35 @@ class DeckCubit extends Cubit<DeckState> {
         decks.isNotEmpty ? decks.length - 1 : 0,
       );
 
-      emit(current.copyWith(
-        decks: decks,
-        selectedDeckIds: updatedSelected,
-        focusedIndex: safeFocusedIndex,
-      ));
+      emit(
+        current.copyWith(
+          decks: decks,
+          selectedDeckIds: updatedSelected,
+          focusedIndex: safeFocusedIndex,
+        ),
+      );
     }
   }
 
   List<Deck> _getSortedDecksFromBox() {
     if (_decksBox == null || !_decksBox!.isOpen) return [];
 
-    final list = _decksBox!.values
-        .where((hive) => hive.isAvailable)
-        .map((hive) => DeckMapper.fromHive(hive))
-        .toList();
+    final list =
+        _decksBox!.values
+            .where((hive) => hive.isAvailable)
+            .map((hive) => DeckMapper.fromHive(hive))
+            .toList();
 
+    return _sortDecks(list);
+  }
+
+  List<Deck> _sortDecks(List<Deck> decks) {
+    final list = List<Deck>.from(decks);
     list.sort((a, b) {
       if (a.isTrending != b.isTrending) return a.isTrending ? -1 : 1;
       if (a.sortOrder != b.sortOrder) return a.sortOrder.compareTo(b.sortOrder);
       return a.name.toLowerCase().compareTo(b.name.toLowerCase());
     });
-
     return list;
   }
 
@@ -103,54 +113,31 @@ class DeckCubit extends Cubit<DeckState> {
     final current = state as DeckLoadedState;
     emit(current.copyWith(syncStatus: SyncStatus.checking, errorMessage: null));
 
-    final result = await syncService.checkForUpdates(force: force);
-
-    if (result.error != null) {
-      emit(current.copyWith(
-        syncStatus: SyncStatus.error,
-        errorMessage: result.error,
-      ));
+    final isOnline = await _deckRepository.hasInternetConnection();
+    if (!isOnline) {
+      emit(current.copyWith(syncStatus: SyncStatus.offline));
       return;
     }
 
-    final isOffline = await _isNetworkOffline();
-
-    if (result.skipped) {
-      if (isOffline) {
-        emit(current.copyWith(syncStatus: SyncStatus.offline));
-      } else {
-        emit(current.copyWith(
-          syncStatus: SyncStatus.upToDate,
-          lastCheckedAt: DateTime.now(),
-        ));
-      }
+    final synced = await _deckRepository.syncFromFirestore();
+    if (!synced) {
+      emit(
+        current.copyWith(
+          syncStatus: SyncStatus.error,
+          errorMessage: 'Failed to sync decks',
+        ),
+      );
       return;
     }
 
-    if (result.decksAdded > 0 || result.decksUpdated > 0) {
-      final refreshedDecks = _getSortedDecksFromBox();
-      final totalUpdated = result.decksAdded + result.decksUpdated;
-      emit(current.copyWith(
-        decks: refreshedDecks,
-        syncStatus: SyncStatus.updated,
-        decksUpdatedCount: totalUpdated,
-        lastCheckedAt: DateTime.now(),
-      ));
-    } else {
-      emit(current.copyWith(
+    final refreshedDecks = _getSortedDecksFromBox();
+    emit(
+      current.copyWith(
+        decks: refreshedDecks.isNotEmpty ? refreshedDecks : current.decks,
         syncStatus: SyncStatus.upToDate,
         lastCheckedAt: DateTime.now(),
-      ));
-    }
-  }
-
-  Future<bool> _isNetworkOffline() async {
-    try {
-      final connectivity = await Connectivity().checkConnectivity();
-      return connectivity.contains(ConnectivityResult.none);
-    } catch (_) {
-      return false;
-    }
+      ),
+    );
   }
 
   void setFocusedIndex(int index) {

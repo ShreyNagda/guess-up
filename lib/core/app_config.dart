@@ -1,3 +1,5 @@
+import 'package:guess_up/constants/app_info.dart';
+
 class AppConfig {
   static const int syncIntervalHours = 8; // range 6-12
   static const int cooldownCapacityPerDeck = 50;
@@ -7,9 +9,10 @@ class AppConfig {
   static const int hiveSchemaVersion = 2;
   static const double replaceRemovalWarnRatio = 0.30; // >30% requires confirm
 
-  // App versioning & remote update
-  static const String appVersion = '2.1.0';
-  static const int buildNumber = 12;
+  // App versioning & remote update (Delegated to AppInfo as single source of truth)
+  static const String appVersion = AppInfo.displayVersion;
+  static const int buildNumber = AppInfo.buildNumber;
+  static const String fullVersion = AppInfo.version;
 
   static const String defaultPlayStoreUrl =
       'https://play.google.com/store/apps/details?id=com.shreynagda.guess_up';

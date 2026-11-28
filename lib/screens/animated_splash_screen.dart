@@ -5,7 +5,7 @@ import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'package:guess_up/constants/app_info.dart';
 import 'package:guess_up/screens/home_screen.dart';
 import 'package:guess_up/screens/onboarding_screen.dart';
-import 'package:guess_up/data/bootstrap/deck_asset_bootstrap.dart';
+import 'package:guess_up/data/repositories/deck_repository.dart';
 import 'package:guess_up/data/local/hive/deck_hive.dart';
 import 'package:guess_up/data/local/hive/hive_boxes.dart';
 import 'package:hive_flutter/hive_flutter.dart';
@@ -77,7 +77,7 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
 
     try {
       final storageService = GameStorageService();
-      final bootstrap = DeckAssetBootstrap();
+      final deckRepository = DeckRepository();
       final audioEngine = GameAudioEngine();
 
       // Step 1: Let the entrance animation establish smoothly (350ms)
@@ -91,8 +91,8 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
         audioEngine.init(),
       ]);
 
-      // Seed local deck assets if empty
-      await bootstrap.seedIfEmpty();
+      // Step 3: Run pipeline: check internet -> check hive -> use json file
+      await deckRepository.loadDecks();
 
       // Step 3: Transition to READY status
       await Future.delayed(const Duration(milliseconds: 350));
@@ -278,7 +278,7 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
                                 begin: Alignment.topCenter,
                                 end: Alignment.bottomCenter,
                               ).createShader(bounds),
-                          child: const Text(
+                          child: Text(
                             "BUJHO",
                             style: TextStyle(
                               fontFamily: AppTheme.fontFamily,

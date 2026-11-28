@@ -72,6 +72,18 @@
   --btn-3d-shadow: rgba(0, 0, 0, 0.6);
 }
 
+html,
+body {
+  scroll-behavior: smooth !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html,
+  body {
+    scroll-behavior: auto !important;
+  }
+}
+
 body {
   background-color: var(--bg-primary);
   color: var(--text-main);
@@ -145,6 +157,14 @@ body {
 .btn-theme-outline:hover {
   background-color: var(--bg-surface);
   box-shadow: 0 6px 0 0 var(--btn-3d-shadow);
+}
+
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
 }
 
 /* Custom scrollbar */

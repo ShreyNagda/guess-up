@@ -38,22 +38,28 @@ class GameScreen extends StatefulWidget {
 }
 
 class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
-  static const MethodChannel _nativeWakelockChannel =
-      MethodChannel('com.shreynagda.guess_up/native_wakelock');
+  static const MethodChannel _nativeWakelockChannel = MethodChannel(
+    'com.shreynagda.guess_up/native_wakelock',
+  );
 
-  void _enableScreenLock() {
+  Future<void> _enableScreenLock() async {
     try {
-      WakelockPlus.enable();
-      _nativeWakelockChannel.invokeMethod('enable');
+      await WakelockPlus.enable();
+    } catch (_) {}
+    try {
+      await _nativeWakelockChannel.invokeMethod('enable');
     } catch (_) {}
   }
 
-  void _disableScreenLock() {
+  Future<void> _disableScreenLock() async {
     try {
-      WakelockPlus.disable();
-      _nativeWakelockChannel.invokeMethod('disable');
+      await WakelockPlus.disable();
+    } catch (_) {}
+    try {
+      await _nativeWakelockChannel.invokeMethod('disable');
     } catch (_) {}
   }
+
   // --- Game State ---
   late bool _isTapControl;
   late bool _isInvertedControls;

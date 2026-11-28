@@ -12,9 +12,8 @@ import 'package:guess_up/screens/privacy_policy_screen.dart';
 import 'package:guess_up/services/app_update_service.dart';
 import 'package:guess_up/services/audio_service.dart';
 import 'package:guess_up/services/storage_service.dart';
-import 'package:guess_up/data/bootstrap/deck_asset_bootstrap.dart';
+import 'package:guess_up/data/repositories/deck_repository.dart';
 import 'package:guess_up/data/local/hive/hive_boxes.dart';
-import 'package:guess_up/data/sync/deck_sync_service.dart';
 import 'package:guess_up/widgets/app_update_dialog.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:guess_up/theme/app_theme.dart';
@@ -67,24 +66,33 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _triggerManualSyncCheck() async {
     setState(() => _isCheckingSync = true);
-    final syncService = DeckSyncService();
-    final result = await syncService.checkForUpdates(force: true);
+    final repo = DeckRepository();
+    final isOnline = await repo.hasInternetConnection();
+
+    if (!isOnline) {
+      if (mounted) {
+        setState(() => _isCheckingSync = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("No internet connection - using offline decks."),
+            behavior: SnackBarBehavior.floating,
+            duration: Duration(seconds: 2),
+          ),
+        );
+      }
+      return;
+    }
+
+    final success = await repo.syncFromFirestore();
     await _loadLastSyncTime();
     if (!mounted) return;
     setState(() => _isCheckingSync = false);
 
-    final String message;
-    if (result.error != null) {
-      message = "Sync check failed: ${result.error}";
-    } else if (result.decksAdded > 0 || result.decksUpdated > 0) {
-      message = "Updated ${result.decksAdded + result.decksUpdated} decks!";
-    } else {
-      message = "All decks are up to date.";
-    }
-
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(message),
+        content: Text(
+          success ? "Decks synced from cloud! 🎉" : "All decks are up to date.",
+        ),
         behavior: SnackBarBehavior.floating,
         duration: const Duration(seconds: 3),
       ),
@@ -231,26 +239,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const SizedBox(height: 8),
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.amberAccent,
+                    backgroundColor: AppTheme.darkPrimaryColor,
                     foregroundColor: Colors.black,
                   ),
                   onPressed: () async {
                     Navigator.of(ctx).pop();
-                    final bootstrap = DeckAssetBootstrap();
-                    await bootstrap.reseedFromAsset();
+                    final repo = DeckRepository();
+                    final success = await repo.syncFromFirestore();
                     await _loadLastSyncTime();
                     if (!mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
+                      SnackBar(
                         content: Text(
-                          "Successfully reseeded decks from asset!",
+                          success
+                              ? "Successfully synced decks from cloud!"
+                              : "No internet or sync completed.",
                         ),
                         behavior: SnackBarBehavior.floating,
                       ),
                     );
                   },
                   child: const Text(
-                    "RESEED LOCAL DECKS",
+                    "SYNC DECKS FROM CLOUD",
                     style: TextStyle(fontWeight: FontWeight.w900),
                   ),
                 ),

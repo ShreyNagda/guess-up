@@ -28,8 +28,8 @@ class _CreateCustomDeckScreenState extends State<CreateCustomDeckScreen> {
   final TextEditingController _customEmojiController = TextEditingController();
 
   String _selectedIcon = '✏️';
-  String _startColorHex = '#FFC107';
-  String _endColorHex = '#FF8F00';
+  late String _startColorHex;
+  late String _endColorHex;
   List<String> _words = [];
   bool _isModified = false;
 
@@ -44,37 +44,6 @@ class _CreateCustomDeckScreenState extends State<CreateCustomDeckScreen> {
     {'name': 'Midnight Dark', 'start': '#3F51B5', 'end': '#121212'},
   ];
 
-  final List<Color> _swatchColors = const [
-    Color(0xFFFFEA00),
-    Color(0xFFFF9100),
-    Color(0xFFFF1744),
-    Color(0xFFE040FB),
-    Color(0xFF7C4DFF),
-    Color(0xFF536DFE),
-    Color(0xFF00E5FF),
-    Color(0xFF00E676),
-    Color(0xFF76FF03),
-    Color(0xFFFFC107),
-    Color(0xFFFF5722),
-    Color(0xFFE91E63),
-    Color(0xFF9C27B0),
-    Color(0xFF673AB7),
-    Color(0xFF3F51B5),
-    Color(0xFF2196F3),
-    Color(0xFF03A9F4),
-    Color(0xFF00BCD4),
-    Color(0xFF009688),
-    Color(0xFF4CAF50),
-    Color(0xFF8BC34A),
-    Color(0xFFCDDC39),
-    Color(0xFFFFEB3B),
-    Color(0xFFFF9800),
-    Color(0xFF795548),
-    Color(0xFF607D8B),
-    Color(0xFF121212),
-    Color(0xFFFFFFFF),
-  ];
-
   @override
   void initState() {
     super.initState();
@@ -86,6 +55,10 @@ class _CreateCustomDeckScreenState extends State<CreateCustomDeckScreen> {
       _endColorHex = widget.existingDeck!.gradientEndColorHex;
       _words = List.from(widget.existingDeck!.words);
       _wordsInputController.text = _words.join('\n');
+    } else {
+      final presets = List<Map<String, String>>.from(_gradientPresets)..shuffle();
+      _startColorHex = presets.first['start']!;
+      _endColorHex = presets.first['end']!;
     }
     _customEmojiController.text = _selectedIcon;
     _markInitialState();
@@ -113,52 +86,6 @@ class _CreateCustomDeckScreenState extends State<CreateCustomDeckScreen> {
     _wordsInputController.dispose();
     _customEmojiController.dispose();
     super.dispose();
-  }
-
-  String _toHex(Color color) {
-    return '#${color.toARGB32().toRadixString(16).substring(2).toUpperCase()}';
-  }
-
-  void _generateAdjacentGradient({bool reverse = false}) {
-    _audioEngine.mediumImpact();
-    final base = _parseColor(_startColorHex, const Color(0xFFFFC107));
-    final hsv = HSVColor.fromColor(base);
-    final delta = reverse ? -35.0 : 35.0;
-    final newHue = (hsv.hue + delta + 360.0) % 360.0;
-    final end = hsv.withHue(newHue).toColor();
-    setState(() {
-      _endColorHex = _toHex(end);
-      _isModified = true;
-    });
-  }
-
-  void _generateOppositeGradient() {
-    _audioEngine.mediumImpact();
-    final base = _parseColor(_startColorHex, const Color(0xFFFFC107));
-    final hsv = HSVColor.fromColor(base);
-    final newHue = (hsv.hue + 180.0) % 360.0;
-    final end = hsv.withHue(newHue).toColor();
-    setState(() {
-      _endColorHex = _toHex(end);
-      _isModified = true;
-    });
-  }
-
-  void _randomAutoGradient() {
-    _audioEngine.mediumImpact();
-    final swatches = List<Color>.from(_swatchColors)..shuffle();
-    final base = swatches.first;
-    final hsv = HSVColor.fromColor(base);
-    final isOpposite = DateTime.now().millisecond % 2 == 0;
-    final newHue = isOpposite
-        ? (hsv.hue + 180.0) % 360.0
-        : (hsv.hue + 35.0) % 360.0;
-    final end = hsv.withHue(newHue).toColor();
-    setState(() {
-      _startColorHex = _toHex(base);
-      _endColorHex = _toHex(end);
-      _isModified = true;
-    });
   }
 
   Color _parseColor(String hex, Color fallback) {
@@ -239,199 +166,152 @@ class _CreateCustomDeckScreenState extends State<CreateCustomDeckScreen> {
     Navigator.of(context).pop(true);
   }
 
-  void _openColorPickerDialog(bool isStartColor) {
+
+  String _buildAiPrompt() {
+    final topic =
+        _titleController.text.trim().isNotEmpty
+            ? _titleController.text.trim()
+            : '<deck name or topic>';
+    return 'Generate a custom deck for the party charades / forehead-guessing game "Bujho" (like Heads Up) on the topic: "$topic".\n\n'
+        'Return:\n'
+        '1. A single matching emoji for this deck.\n'
+        '2. 25 to 30 fun, recognizable, actable/guessable words or short phrases (1-3 words max each), separated by commas or new lines, with no numbering or extra commentary.';
+  }
+
+  Future<void> _copyAiPrompt() async {
+    _audioEngine.mediumImpact();
+    await Clipboard.setData(ClipboardData(text: _buildAiPrompt()));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'AI prompt copied! Paste it into ChatGPT, Gemini, or Claude.',
+        ),
+        duration: Duration(seconds: 2),
+      ),
+    );
+  }
+
+  void _showTutorialDialog(bool isDark, Color textColor) {
     _audioEngine.lightImpact();
-    final initialHex = isStartColor ? _startColorHex : _endColorHex;
-    final hexController = TextEditingController(text: initialHex);
+    final dialogBg = isDark ? const Color(0xFF1E1938) : Colors.white;
+    final borderColor = isDark ? Colors.white24 : Colors.black12;
 
     showDialog(
       context: context,
       builder: (ctx) {
-        return StatefulBuilder(
-          builder: (dialogContext, setDialogState) {
-            final currentHex = hexController.text.trim();
-            final previewColor = _parseColor(
-              currentHex,
-              isStartColor ? const Color(0xFFFFC107) : const Color(0xFFFF8F00),
-            );
-
-            return AlertDialog(
-              backgroundColor: const Color(0xFF1E1938),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(24),
-              ),
-              title: Text(
-                isStartColor
-                    ? "Custom Start Color (#HEX)"
-                    : "Custom End Color (#HEX)",
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w900,
-                  fontSize: 16,
+        return AlertDialog(
+          backgroundColor: dialogBg,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+            side: BorderSide(
+              color: AppTheme.goldAccentColor.withAlpha(140),
+              width: 1.5,
+            ),
+          ),
+          title: Row(
+            children: [
+              const Text('✨', style: TextStyle(fontSize: 20)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'HOW IT WORKS & AI PROMPT',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 1.0,
+                    color: textColor,
+                  ),
                 ),
               ),
-              content: SizedBox(
-                width: double.maxFinite,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // Custom Hex Input Box + Preview Circle
-                    Container(
-                      padding: const EdgeInsets.all(12),
+            ],
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '• Saved on your device only (not uploaded to any server). Community deck publishing is coming soon!\n'
+                  '• 1. Enter a Deck Title.\n'
+                  '• 2. Copy the AI prompt & paste it into ChatGPT, Gemini, or Claude.\n'
+                  '• 3. Paste the returned emoji & words and tap Save.',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    height: 1.45,
+                    color: textColor.withAlpha(210),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color:
+                        isDark
+                            ? const Color(0xFF130E26)
+                            : const Color(0xFFF4F6FC),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: borderColor),
+                  ),
+                  child: Text(
+                    _buildAiPrompt(),
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      height: 1.4,
+                      color: textColor.withAlpha(215),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: BouncyGameButton(
+                    onTap: _copyAiPrompt,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 11),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF261F47),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: Colors.white24),
+                        color: AppTheme.goldAccentColor,
+                        borderRadius: BorderRadius.circular(12),
                       ),
-                      child: Row(
+                      child: const Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Container(
-                            width: 36,
-                            height: 36,
-                            decoration: BoxDecoration(
-                              color: previewColor,
-                              shape: BoxShape.circle,
-                              border: Border.all(color: Colors.white, width: 2),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: previewColor.withAlpha(140),
-                                  blurRadius: 8,
-                                ),
-                              ],
-                            ),
+                          Icon(
+                            Icons.copy_rounded,
+                            size: 16,
+                            color: Colors.black,
                           ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: TextField(
-                              controller: hexController,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 14,
-                                fontFamily: 'monospace',
-                              ),
-                              decoration: const InputDecoration(
-                                hintText: "#FFC107",
-                                hintStyle: TextStyle(color: Colors.white38),
-                                border: InputBorder.none,
-                                isDense: true,
-                              ),
-                              onChanged: (_) {
-                                setDialogState(() {});
-                              },
+                          SizedBox(width: 8),
+                          Text(
+                            'COPY AI PROMPT',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w900,
+                              color: Colors.black,
+                              letterSpacing: 0.8,
                             ),
                           ),
                         ],
                       ),
                     ),
-                    const SizedBox(height: 16),
-
-                    const Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        "OR CHOOSE FROM PALETTE",
-                        style: TextStyle(
-                          color: Colors.white54,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 0.8,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-
-                    // Color Swatch Grid
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxHeight: 180),
-                      child: GridView.builder(
-                        shrinkWrap: true,
-                        itemCount: _swatchColors.length,
-                        gridDelegate:
-                            const SliverGridDelegateWithFixedCrossAxisCount(
-                              crossAxisCount: 5,
-                              crossAxisSpacing: 10,
-                              mainAxisSpacing: 10,
-                            ),
-                        itemBuilder: (context, index) {
-                          final color = _swatchColors[index];
-                          final hex = _toHex(color);
-                          final isSelected =
-                              currentHex.replaceAll('#', '').toUpperCase() ==
-                              hex.replaceAll('#', '').toUpperCase();
-
-                          return GestureDetector(
-                            onTap: () {
-                              _audioEngine.extraLightImpact();
-                              hexController.text = hex;
-                              setDialogState(() {});
-                            },
-                            child: Container(
-                              decoration: BoxDecoration(
-                                color: color,
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color:
-                                      isSelected
-                                          ? Colors.white
-                                          : Colors.black26,
-                                  width: isSelected ? 3 : 1,
-                                ),
-                                boxShadow: [
-                                  if (isSelected)
-                                    BoxShadow(
-                                      color: color.withAlpha(180),
-                                      blurRadius: 10,
-                                    ),
-                                ],
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(ctx).pop(),
-                  child: const Text(
-                    "CANCEL",
-                    style: TextStyle(color: Colors.white54),
-                  ),
-                ),
-                ElevatedButton(
-                  onPressed: () {
-                    String cleanHex = hexController.text.trim();
-                    if (cleanHex.isNotEmpty && !cleanHex.startsWith('#')) {
-                      cleanHex = '#$cleanHex';
-                    }
-                    setState(() {
-                      if (isStartColor) {
-                        _startColorHex =
-                            cleanHex.isNotEmpty ? cleanHex : _startColorHex;
-                      } else {
-                        _endColorHex =
-                            cleanHex.isNotEmpty ? cleanHex : _endColorHex;
-                      }
-                    });
-                    Navigator.of(ctx).pop();
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: previewColor,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  child: const Text(
-                    "APPLY COLOR",
-                    style: TextStyle(fontWeight: FontWeight.w900),
                   ),
                 ),
               ],
-            );
-          },
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: Text(
+                'GOT IT',
+                style: TextStyle(
+                  color: textColor.withAlpha(180),
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ),
+          ],
         );
       },
     );
@@ -479,6 +359,28 @@ class _CreateCustomDeckScreenState extends State<CreateCustomDeckScreen> {
           ),
         ),
         centerTitle: true,
+        actions: [
+          BouncyGameButton(
+            onTap: () => _showTutorialDialog(isDark, textColor),
+            child: Container(
+              margin: const EdgeInsets.all(8),
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF261F47) : Colors.white,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: isDark ? Colors.white24 : Colors.black12,
+                ),
+              ),
+              child: Icon(
+                Icons.info_outline_rounded,
+                size: 20,
+                color: textColor,
+              ),
+            ),
+          ),
+        ],
       ),
       body: AmbientBackground(
         ambientColor: const Color(0xFFFFEA00),
@@ -668,309 +570,10 @@ class _CreateCustomDeckScreenState extends State<CreateCustomDeckScreen> {
 
                       const SizedBox(height: 18),
 
-                      // 4. GRADIENT COLOR PICKER & PRESETS
-                      _buildInputLabel("DECK GRADIENT COLORS", isDark),
-                      const SizedBox(height: 6),
-
-                      // Start & End Custom Pickers Row
-                      Row(
-                        children: [
-                          Expanded(
-                            child: BouncyGameButton(
-                              onTap: () => _openColorPickerDialog(true),
-                              child: Container(
-                                padding: const EdgeInsets.all(12),
-                                decoration: BoxDecoration(
-                                  color:
-                                      isDark
-                                          ? const Color(0xFF1E1938)
-                                          : Colors.white,
-                                  borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(
-                                    color:
-                                        isDark
-                                            ? Colors.white24
-                                            : Colors.black12,
-                                    width: 1.5,
-                                  ),
-                                ),
-                                child: Row(
-                                  children: [
-                                    Container(
-                                      width: 24,
-                                      height: 24,
-                                      decoration: BoxDecoration(
-                                        color: startColor,
-                                        shape: BoxShape.circle,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            "START COLOR",
-                                            style: TextStyle(
-                                              fontSize: 9,
-                                              fontWeight: FontWeight.w900,
-                                              color: textColor.withAlpha(140),
-                                            ),
-                                          ),
-                                          Text(
-                                            _startColorHex,
-                                            style: TextStyle(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w900,
-                                              color: textColor,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: BouncyGameButton(
-                              onTap: () => _openColorPickerDialog(false),
-                              child: Container(
-                                padding: const EdgeInsets.all(12),
-                                decoration: BoxDecoration(
-                                  color:
-                                      isDark
-                                          ? const Color(0xFF1E1938)
-                                          : Colors.white,
-                                  borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(
-                                    color:
-                                        isDark
-                                            ? Colors.white24
-                                            : Colors.black12,
-                                    width: 1.5,
-                                  ),
-                                ),
-                                child: Row(
-                                  children: [
-                                    Container(
-                                      width: 24,
-                                      height: 24,
-                                      decoration: BoxDecoration(
-                                        color: endColor,
-                                        shape: BoxShape.circle,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            "END COLOR",
-                                            style: TextStyle(
-                                              fontSize: 9,
-                                              fontWeight: FontWeight.w900,
-                                              color: textColor.withAlpha(140),
-                                            ),
-                                          ),
-                                          Text(
-                                            _endColorHex,
-                                            style: TextStyle(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w900,
-                                              color: textColor,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-
-                      const SizedBox(height: 10),
-
-                      // Color Wheel Auto-Generate Gradient Bar
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: BouncyGameButton(
-                              onTap: () => _generateAdjacentGradient(),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 9,
-                                  horizontal: 8,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: isDark ? AppTheme.darkCardColor : Colors.white,
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(
-                                    color: isDark ? Colors.white24 : Colors.black12,
-                                  ),
-                                ),
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    const Text('🎨 ', style: TextStyle(fontSize: 12)),
-                                    Text(
-                                      'ADJACENT',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w900,
-                                        color: textColor,
-                                        letterSpacing: 0.5,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: BouncyGameButton(
-                              onTap: _generateOppositeGradient,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 9,
-                                  horizontal: 8,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: isDark ? AppTheme.darkCardColor : Colors.white,
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(
-                                    color: isDark ? Colors.white24 : Colors.black12,
-                                  ),
-                                ),
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    const Text('⚡ ', style: TextStyle(fontSize: 12)),
-                                    Text(
-                                      'OPPOSITE',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w900,
-                                        color: textColor,
-                                        letterSpacing: 0.5,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          BouncyGameButton(
-                            onTap: _randomAutoGradient,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                vertical: 9,
-                                horizontal: 12,
-                              ),
-                              decoration: BoxDecoration(
-                                color: isDark ? AppTheme.darkCardColor : Colors.white,
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
-                                  color: isDark ? Colors.white24 : Colors.black12,
-                                ),
-                              ),
-                              child: const Text('🎲', style: TextStyle(fontSize: 14)),
-                            ),
-                          ),
-                        ],
-                      ),
-
-                      const SizedBox(height: 12),
-
-                      // Curated Gradient Presets Swatches
-                      SizedBox(
-                        height: 48,
-                        child: ListView.builder(
-                          scrollDirection: Axis.horizontal,
-                          physics: const BouncingScrollPhysics(),
-                          itemCount: _gradientPresets.length,
-                          itemBuilder: (context, index) {
-                            final preset = _gradientPresets[index];
-                            final pStart = _parseColor(
-                              preset['start']!,
-                              Colors.amber,
-                            );
-                            final pEnd = _parseColor(
-                              preset['end']!,
-                              Colors.orange,
-                            );
-                            final isSelected =
-                                _startColorHex == preset['start'] &&
-                                _endColorHex == preset['end'];
-
-                            return GestureDetector(
-                              onTap: () {
-                                _audioEngine.extraLightImpact();
-                                setState(() {
-                                  _startColorHex = preset['start']!;
-                                  _endColorHex = preset['end']!;
-                                });
-                              },
-                              child: Container(
-                                margin: const EdgeInsets.only(right: 8),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 6,
-                                ),
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    colors: [pStart, pEnd],
-                                  ),
-                                  borderRadius: BorderRadius.circular(14),
-                                  border: Border.all(
-                                    color:
-                                        isSelected
-                                            ? Colors.white
-                                            : Colors.transparent,
-                                    width: isSelected ? 2.5 : 0,
-                                  ),
-                                  boxShadow: [
-                                    if (isSelected)
-                                      BoxShadow(
-                                        color: pStart.withAlpha(180),
-                                        blurRadius: 10,
-                                      ),
-                                  ],
-                                ),
-                                child: Center(
-                                  child: Text(
-                                    preset['name']!,
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w900,
-                                      color: Colors.white,
-                                      shadows: [
-                                        Shadow(
-                                          color: Colors.black45,
-                                          blurRadius: 4,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-
                       const SizedBox(height: 18),
+
+                      // 5. WORDS LIST INPUT (MULTI-LINE TEXT BOX)
+                      const SizedBox(height: 6),
 
                       // 5. WORDS LIST INPUT (MULTI-LINE TEXT BOX)
                       _buildInputLabel(

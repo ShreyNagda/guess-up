@@ -1,181 +1,169 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useState } from "react";
+import Image from "next/image";
 import { motion } from "framer-motion";
-import { Pause } from "lucide-react";
+import { useTheme } from "next-themes";
+import { PLAY_STORE_WEB_URL } from "@/lib/config";
 
-interface HeroSectionProps {
-  onCtaClick?: () => void;
-}
-
-export function HeroSection({ onCtaClick }: HeroSectionProps) {
-  const [isMobile, setIsMobile] = useState(false);
+export function HeroSection() {
+  const { theme, resolvedTheme } = useTheme();
+  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    const checkMobile = () => {
-      setIsMobile(window.innerWidth < 768);
-    };
-    checkMobile();
-    window.addEventListener("resize", checkMobile);
-    return () => window.removeEventListener("resize", checkMobile);
+    setMounted(true);
   }, []);
 
-  const handleCta = (e: React.MouseEvent) => {
+  const isDark = mounted ? (resolvedTheme || theme) === "dark" : true;
+  const themeFolder = isDark ? "dark" : "light";
+
+  const handleScrollToHowToPlay = (e: React.MouseEvent<HTMLAnchorElement>) => {
     e.preventDefault();
-    if (onCtaClick) {
-      onCtaClick();
-    } else {
-      const el = document.getElementById("founding-testers");
-      if (el) {
-        el.scrollIntoView({ behavior: "smooth" });
-      }
+    const el = document.getElementById("how-to-play");
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth" });
+      window.history.pushState(null, "", "#how-to-play");
     }
   };
 
   return (
     <section
       aria-labelledby="hero-title"
-      className="relative py-20 md:py-28 overflow-hidden bg-transparent transition-colors duration-300"
+      className="relative pt-6 pb-10 sm:pt-14 sm:pb-16 overflow-hidden bg-transparent transition-colors duration-300"
     >
       <div className="max-w-5xl mx-auto px-4 sm:px-6 text-center">
         <motion.div
-          initial={{ opacity: 0, y: 16 }}
+          initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, ease: "easeOut" }}
+          transition={{ duration: 0.4, ease: "easeOut" }}
           className="flex flex-col items-center"
         >
-          {/* Small overline text (font-manrope, text-brand-muted, uppercase) */}
-          <p className="font-manrope text-xs sm:text-sm font-extrabold tracking-widest text-brand-muted uppercase mb-3 sm:mb-4 select-none">
-            Hey, I&apos;m building Bujho.
-          </p>
+          {/* Status Badge */}
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-500 text-[11px] sm:text-xs font-black uppercase tracking-wider mb-3.5 sm:mb-5 select-none">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+            <span>Now Live on Google Play</span>
+          </div>
 
-          {/* H1 (font-lilita, massive) */}
+          {/* Main H1 - Mobile First */}
           <h1
             id="hero-title"
-            className="font-lilita text-6xl sm:text-7xl md:text-8xl lg:text-9xl text-brand-text uppercase leading-[0.92] tracking-tight mb-5 max-w-4xl mx-auto"
+            className="font-lilita text-[2.75rem] sm:text-6xl md:text-7xl lg:text-8xl text-brand-text uppercase leading-[0.94] tracking-tight mb-3.5 sm:mb-5 max-w-4xl mx-auto"
           >
             The Desi
             <br />
-            Charades Game.
+            Heads Up Game.
           </h1>
 
-          {/* One-liner (text-brand-muted) */}
-          <p className="font-manrope text-base sm:text-xl md:text-2xl text-brand-muted font-bold max-w-2xl mx-auto mb-8 sm:mb-10 leading-snug">
-            Phone on forehead. Friends screaming. Tilt to score. I made this for
-            our house parties and hostel nights. No ads, no Wi-Fi, just chaos.
+          {/* Authentic Description */}
+          <p className="font-manrope text-sm sm:text-lg md:text-xl text-brand-muted font-bold max-w-xl mx-auto mb-6 sm:mb-8 leading-snug">
+            Phone on forehead. Friends screaming clues. Tilt down for correct,
+            tilt up to pass. Made for house parties, hostel rooms, and family
+            chaos.
           </p>
 
-          {/* Primary CTA (btn-theme-primary, large) */}
-          <div className="mb-14 sm:mb-16">
+          {/* Mobile-First Production CTAs */}
+          <div className="flex flex-col sm:flex-row items-stretch justify-center gap-2.5 sm:gap-3.5 mb-5 sm:mb-7 w-full max-w-md sm:max-w-lg mx-auto">
             <a
-              href="#founding-testers"
-              role="button"
-              aria-label="Help me test Bujho - scroll to founding testers invite"
-              onClick={handleCta}
-              className="btn-theme-primary inline-flex items-center justify-center font-lilita text-lg sm:text-2xl uppercase tracking-wider py-4 sm:py-4.5 px-8 sm:px-12 rounded-full shadow-xl hover:scale-105 active:scale-95 transition-all text-center select-none cursor-pointer"
+              href={PLAY_STORE_WEB_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Download on Google Play"
+              className="btn-theme-primary w-full sm:flex-1 h-14 sm:h-16 inline-flex items-center justify-center gap-3 font-lilita text-base sm:text-lg uppercase tracking-wider px-5 sm:px-6 rounded-full shadow-xl hover:scale-105 active:scale-95 transition-all select-none whitespace-nowrap cursor-pointer"
             >
-              Help me test it ▶
+              <Image
+                src="/images/google-play.webp"
+                alt="Google Play"
+                width={24}
+                height={24}
+                className="w-5 h-5 sm:w-6 sm:h-6 shrink-0 drop-shadow-[0_2px_4px_rgba(0,0,0,0.35)]"
+              />
+              <span>Google Play</span>
+            </a>
+
+            <a
+              href="#how-to-play"
+              onClick={handleScrollToHowToPlay}
+              className="w-full sm:flex-1 h-12 sm:h-16 inline-flex items-center justify-center font-manrope font-extrabold text-xs sm:text-sm uppercase tracking-wider px-5 sm:px-6 rounded-full border border-brand-border bg-brand-surface text-brand-muted hover:text-brand-text hover:border-brand-primary/40 transition-all select-none whitespace-nowrap cursor-pointer"
+            >
+              How It Works ↓
             </a>
           </div>
 
-          {/* Gameplay screenshot ("Virat Kohli" card), framed with shadow-phone-3d, rounded corners, responsive 3D tilt */}
-          <figure
-            role="region"
-            aria-label="Interactive Bujho 3D gameplay preview"
-            className="w-full flex justify-center px-2 m-0"
-          >
-            <div className="perspective-1000 w-full max-w-xs sm:max-w-md md:max-w-xl lg:max-w-2xl transform-style-3d">
-              <motion.div
-                initial={{ rotate: -2, y: 12 }}
-                animate={
-                  isMobile
-                    ? {
-                        rotateZ: [-3.5, 3.5, -3.5],
-                        rotateX: [3.5, -3, 3.5],
-                        rotateY: [-2.5, 2.5, -2.5],
-                        z: [0, 20, 0],
-                        y: [0, -5, 0],
-                      }
-                    : {
-                        rotate: -2,
-                        rotateZ: -2,
-                        rotateX: 0,
-                        rotateY: 0,
-                        z: 0,
-                        y: 0,
-                      }
-                }
-                whileHover={!isMobile ? { rotate: 0, scale: 1.02 } : undefined}
-                whileTap={isMobile ? { scale: 0.98, rotateZ: 5 } : undefined}
-                transition={
-                  isMobile
-                    ? {
-                        duration: 3.8,
-                        repeat: Infinity,
-                        repeatType: "reverse",
-                        ease: "easeInOut",
-                      }
-                    : {
-                        duration: 0.35,
-                        ease: "easeOut",
-                      }
-                }
-                style={{
-                  transformStyle: "preserve-3d",
-                  transformPerspective: 1000,
-                }}
-                className="relative w-full aspect-19.5/9 rounded-3xl sm:rounded-[36px] border-2 sm:border-3 border-neutral-700/80 ring-1 ring-white/10 p-2 sm:p-3 bg-neutral-900 shadow-phone-3d select-none overflow-hidden transform-style-3d will-change-transform"
-              >
-                {/* Inner Phone Screen */}
-                <div className="relative w-full h-full bg-neutral-950 rounded-[20px] sm:rounded-[28px] overflow-hidden flex flex-col justify-between p-3.5 sm:p-6 text-white border border-neutral-800">
-                  {/* Subtle 3D Glass Light Glare Reflection */}
-                  <div className="absolute inset-0 bg-linear-to-tr from-white/0 via-white/5 to-white/0 pointer-events-none z-20 opacity-70" />
+          {/* Micro-copy value props */}
+          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] sm:text-sm font-manrope font-extrabold text-brand-muted mb-7 sm:mb-10 select-none">
+            <span className="flex items-center gap-1">
+              <span className="text-emerald-500">✓</span> 100% Free
+            </span>
+            <span className="text-brand-border">•</span>
+            <span className="flex items-center gap-1">
+              <span className="text-emerald-500">✓</span> Zero Ads
+            </span>
+            <span className="text-brand-border">•</span>
+            <span className="flex items-center gap-1">
+              <span className="text-emerald-500">✓</span> Offline
+            </span>
+            <span className="text-brand-border">•</span>
+            <span className="flex items-center gap-1">
+              <span className="text-emerald-500">✓</span> Android 8.0+
+            </span>
+          </div>
 
-                  {/* Camera hole */}
-                  <div className="absolute left-2.5 sm:left-4 top-1/2 -translate-y-1/2 w-2 h-2 sm:w-3 sm:h-3 bg-black rounded-full border border-neutral-700 z-30" />
-
-                  {/* Top Bar HUD */}
-                  <div className="flex items-center justify-between z-20 pointer-events-none">
-                    <span className="font-lilita text-xl sm:text-2xl md:text-3xl text-emerald-400 drop-shadow-xs">
-                      04
-                    </span>
-
-                    {/* Circular Timer Ring */}
-                    <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-neutral-900/90 border border-neutral-700/70 shadow-xs">
-                      <span className="w-2 h-2 rounded-full bg-brand-primary animate-ping" />
-                      <span className="font-lilita text-xs sm:text-sm md:text-base text-brand-primary tracking-wide">
-                        28s
-                      </span>
-                    </div>
-
-                    <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-neutral-900/80 border border-neutral-700 flex items-center justify-center">
-                      <Pause className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-neutral-300 fill-neutral-300" />
-                    </div>
-                  </div>
-
-                  {/* Center Gameplay Card: "Mahendra Singh Dhoni" */}
-                  <div className="my-auto text-center z-10 px-4">
-                    {/* <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-party-orange/20 border border-party-orange/40 text-party-orange text-[10px] sm:text-xs font-black uppercase tracking-wider mb-2">
-                      <span>🏏 Cricket Fever</span>
-                    </div> */}
-                    <h2 className="font-lilita text-2xl sm:text-4xl md:text-5xl lg:text-6xl text-amber-300 drop-shadow-[0_2px_18px_rgba(255,214,0,0.5)] uppercase tracking-tight leading-tight">
-                      Virat Kohli
-                    </h2>
-                  </div>
+          {/* Compact 2-Up Side-by-Side Preview even on Mobile */}
+          {/* <div className="w-full max-w-3xl mx-auto grid grid-cols-2 gap-2.5 sm:gap-5 items-stretch justify-center">
+            <motion.div
+              whileHover={{ y: -3 }}
+              transition={{ duration: 0.2 }}
+              className="rounded-2xl sm:rounded-3xl bg-brand-surface border border-brand-border p-2 sm:p-3.5 shadow-lg flex flex-col justify-between items-center h-full"
+            >
+              <div className="w-full flex-1 flex flex-col">
+                <div className="relative w-full aspect-3/4 rounded-xl sm:rounded-2xl overflow-hidden bg-brand-card">
+                  <Image
+                    src={`/images/onboarding/${themeFolder}/1.webp`}
+                    alt="Player holding phone on forehead with Brahmastra card visible in Bujho"
+                    fill
+                    priority
+                    sizes="(max-width: 640px) 45vw, 360px"
+                    className="object-cover"
+                  />
                 </div>
-              </motion.div>
+                <div className="mt-2 sm:mt-3 text-center flex-1 flex flex-col justify-end px-0.5">
+                  <p className="font-lilita text-xs sm:text-base text-brand-text uppercase tracking-wide leading-tight">
+                    1. On Forehead
+                  </p>
+                  <p className="font-manrope text-[10px] sm:text-xs text-brand-muted font-bold mt-0.5 leading-snug">
+                    Friends see the word, you don&apos;t!
+                  </p>
+                </div>
+              </div>
+            </motion.div>
 
-              {/* Bottom Tilt Instruction Pills */}
-              <figcaption className="mt-10 flex items-center justify-between text-[9px] sm:text-xs font-manrope font-black uppercase tracking-wider text-neutral-400 z-20">
-                <span className="flex items-center gap-1 text-emerald-400">
-                  ↓ Tilt Down · Correct (+1)
-                </span>
-                <span className="flex items-center gap-1 text-rose-400">
-                  ↑ Tilt Up · Pass
-                </span>
-              </figcaption>
-            </div>
-          </figure>
+            <motion.div
+              whileHover={{ y: -3 }}
+              transition={{ duration: 0.2 }}
+              className="rounded-2xl sm:rounded-3xl bg-brand-surface border border-brand-border p-2 sm:p-3.5 shadow-lg flex flex-col justify-between items-center h-full"
+            >
+              <div className="w-full flex-1 flex flex-col">
+                <div className="relative w-full aspect-3/4 rounded-xl sm:rounded-2xl overflow-hidden bg-brand-card">
+                  <Image
+                    src={`/images/onboarding/${themeFolder}/2.webp`}
+                    alt="Friends excitedly shouting and dancing out clues in Bujho"
+                    fill
+                    priority
+                    sizes="(max-width: 640px) 45vw, 360px"
+                    className="object-cover"
+                  />
+                </div>
+                <div className="mt-2 sm:mt-3 text-center flex-1 flex flex-col justify-end px-0.5">
+                  <p className="font-lilita text-xs sm:text-base text-brand-text uppercase tracking-wide leading-tight">
+                    2. Shout &amp; Act
+                  </p>
+                  <p className="font-manrope text-[10px] sm:text-xs text-brand-muted font-bold mt-0.5 leading-snug">
+                    Mime clues before time runs out.
+                  </p>
+                </div>
+              </div>
+            </motion.div>
+          </div> */}
         </motion.div>
       </div>
     </section>

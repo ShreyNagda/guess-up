@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,7 +9,6 @@ import 'package:guess_up/screens/game_screen.dart';
 import 'package:guess_up/screens/home_screen.dart';
 import 'package:guess_up/services/audio_service.dart';
 import 'package:guess_up/services/storage_service.dart';
-import 'package:guess_up/widgets/ambient_background.dart';
 import 'package:guess_up/widgets/bouncy_game_button.dart';
 
 /// 5-Page Arcade Onboarding & Game Tutorial Slider
@@ -60,7 +61,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final folder = isDark ? 'dark' : 'light';
     for (int i = 1; i <= 5; i++) {
       precacheImage(
-        AssetImage('assets/images/onboaring/$folder/$i.png'),
+        AssetImage('assets/images/onboaring/$folder/$i.webp'),
         context,
       );
     }
@@ -112,40 +113,49 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     return [
       _OnboardingPageData(
         stepNumber: 1,
-        badgeText: "DECK & GAME MODES",
+        badgeText: "PICK YOUR VIBE",
         title: "CHOOSE YOUR FAVORITE DECK",
         description:
-            "Select from dozens of hilarious party decks or build your own custom deck! Play Solo or launch intense Team Battles.",
+            "Bollywood, Cricket, Food, and more—pick any fun deck or create your own! Play Solo or start a Team battle.",
       ),
       _OnboardingPageData(
         stepNumber: 2,
-        badgeText: "GAME MECHANICS",
-        title: "PLACE PHONE ON FOREHEAD",
+        badgeText: "HOW TO HOLD",
+        title: "KEEP PHONE ON YOUR FOREHEAD",
         description:
-            "Hold your phone vertically against your forehead with the screen facing your friends so they can see the word!",
+            "Hold your phone sideways (horizontally) on your forehead with the screen facing everyone else—no peeking!",
       ),
       _OnboardingPageData(
         stepNumber: 3,
-        badgeText: "FRIENDS CLUES",
-        title: "FRIENDS SHOUT & ACT CLUES",
+        badgeText: "FULL MASTI",
+        title: "FRIENDS ACT & SHOUT HINTS",
         description:
-            "Your friends act out, mime, dance, or shout clues without saying the hidden word before the timer runs out!",
+            "Your gang acts, dances, or gives clues without saying the word on screen. Guess fast before the timer ends!",
       ),
       _OnboardingPageData(
         stepNumber: 4,
-        badgeText: "TILT & TAP CONTROLS",
-        title: "CHOOSE TILT OR TAP TO PLAY",
+        badgeText: "EASY CONTROLS",
+        title: "TILT TO SCORE OR PASS",
         description:
-            "Play with Motion or Touch! Change the control mode and tilt sensitivity in Settings.",
+            "Tilt down when you guess right, tilt up to pass. Want to tap instead? You can switch between Tilt and Tap anytime in Settings.",
       ),
       _OnboardingPageData(
         stepNumber: 5,
-        badgeText: "SHARE SCORECARD",
-        title: "SCORE STREAKS & SHARE RESULTS",
+        badgeText: "FLEX YOUR SCORE",
+        title: "SCORE STREAKS & SHARE",
         description:
-            "Rack up 3+ correct answers for Hot Streaks! Share your scorecard directly from the game.",
+            "Hit 3+ right answers in a row for a Hot Streak! Share your scorecard straight to WhatsApp or Instagram.",
       ),
     ];
+  }
+
+  void _goToPage(int index) {
+    _audioEngine.extraLightImpact();
+    _pageController.animateToPage(
+      index,
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeOutCubic,
+    );
   }
 
   @override
@@ -153,446 +163,391 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final pages = _getPages(isDark);
+    final isLastPage = _currentPage == pages.length - 1;
 
     return Scaffold(
-      backgroundColor: theme.scaffoldBackgroundColor,
-      body: AmbientBackground(
-        ambientColor: _accentColor,
-        child: SafeArea(
-          child: Column(
-            children: [
-              // 1. TOP BAR CONTROL HEADER
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      backgroundColor:
+          isDark ? const Color(0xFF0F0C1C) : const Color(0xFF1A162B),
+      body: Stack(
+        children: [
+          // 1. FULL-BLEED PAGEVIEW SLIDER (Image fills the entire screen)
+          Positioned.fill(
+            child: PageView.builder(
+              controller: _pageController,
+              onPageChanged: (index) {
+                _audioEngine.extraLightImpact();
+                setState(() {
+                  _currentPage = index;
+                });
+              },
+              itemCount: pages.length,
+              itemBuilder: (context, index) {
+                return _buildFullScreenPage(context, pages[index], isDark);
+              },
+            ),
+          ),
+
+          // 2. TOP STORY-STYLE SEGMENTED PROGRESS & CLOSE (when revisiting)
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (widget.isRevisiting)
-                      BouncyGameButton(
-                        onTap: _handleStartGame,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 8,
-                          ),
-                          decoration: BoxDecoration(
-                            color:
-                                isDark
-                                    ? Colors.white.withAlpha(20)
-                                    : Colors.black.withAlpha(15),
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(
-                              color:
-                                  isDark
-                                      ? Colors.white.withAlpha(40)
-                                      : Colors.black26,
-                            ),
-                          ),
-                          child: Text(
-                            "SKIP",
-                            style: TextStyle(
-                              fontWeight: FontWeight.w900,
-                              fontSize: 12,
-                              color: isDark ? Colors.white70 : Colors.black87,
-                              letterSpacing: 1,
-                            ),
-                          ),
-                        ),
-                      )
-                    else
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: _accentColor.withAlpha(isDark ? 50 : 35),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: _accentColor.withAlpha(180),
-                            width: 1.5,
-                          ),
-                        ),
-                        child: Text(
-                          "STEP ${_currentPage + 1} OF ${pages.length}",
-                          style: TextStyle(
-                            fontWeight: FontWeight.w900,
-                            fontSize: 11,
-                            color: isDark ? Colors.white : Colors.black,
-                            letterSpacing: 1.2,
-                          ),
-                        ),
-                      ),
-
-                    // SKIP BUTTON
-                    if (!widget.isRevisiting)
-                      BouncyGameButton(
-                        onTap: _handleStartGame,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 8,
-                          ),
-                          decoration: BoxDecoration(
-                            color:
-                                isDark
-                                    ? Colors.white.withAlpha(20)
-                                    : Colors.black.withAlpha(15),
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(
-                              color:
-                                  isDark
-                                      ? Colors.white.withAlpha(40)
-                                      : Colors.black26,
-                            ),
-                          ),
-                          child: Text(
-                            "SKIP",
-                            style: TextStyle(
-                              fontWeight: FontWeight.w900,
-                              fontSize: 12,
-                              color: isDark ? Colors.white70 : Colors.black87,
-                              letterSpacing: 1,
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-
-              // 2. PAGEVIEW SLIDER CONTENT
-              Expanded(
-                child: PageView.builder(
-                  controller: _pageController,
-                  onPageChanged: (index) {
-                    _audioEngine.extraLightImpact();
-                    setState(() {
-                      _currentPage = index;
-                    });
-                  },
-                  itemCount: pages.length,
-                  itemBuilder: (context, index) {
-                    return _buildOnboardingPageCard(
-                      context,
-                      pages[index],
-                      isDark,
-                    );
-                  },
-                ),
-              ),
-
-              // 3. BOTTOM NAVIGATION BAR (DOTS & BUTTONS)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    // PREV BUTTON
-                    SizedBox(
-                      width: 80,
-                      child:
-                          _currentPage > 0
-                              ? BouncyGameButton(
-                                onTap: () {
-                                  _pageController.previousPage(
-                                    duration: const Duration(milliseconds: 300),
-                                    curve: Curves.easeOutCubic,
-                                  );
-                                },
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 12,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color:
-                                        isDark
-                                            ? const Color(0xFF1E1938)
-                                            : Colors.white,
-                                    borderRadius: BorderRadius.circular(16),
-                                    border: Border.all(
-                                      color:
-                                          isDark
-                                              ? Colors.white24
-                                              : Colors.black12,
-                                    ),
-                                  ),
-                                  child: Center(
-                                    child: Text(
-                                      "BACK",
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.w900,
-                                        fontSize: 11,
-                                        color:
-                                            isDark
-                                                ? Colors.white
-                                                : Colors.black,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              )
-                              : const SizedBox.shrink(),
-                    ),
-
-                    // PAGE INDICATOR DOTS
                     Row(
-                      children: List.generate(pages.length, (dotIndex) {
-                        final isSelected = dotIndex == _currentPage;
-                        return AnimatedContainer(
-                          duration: const Duration(milliseconds: 250),
-                          margin: const EdgeInsets.symmetric(horizontal: 4),
-                          height: 9,
-                          width: isSelected ? 24 : 9,
-                          decoration: BoxDecoration(
-                            color:
-                                isSelected
-                                    ? _accentColor
-                                    : (isDark
-                                        ? Colors.white.withAlpha(50)
-                                        : Colors.black.withAlpha(40)),
-                            borderRadius: BorderRadius.circular(5),
-                            boxShadow:
-                                isSelected
-                                    ? [
-                                      BoxShadow(
-                                        color: _accentColor.withAlpha(160),
-                                        blurRadius: 8,
-                                      ),
-                                    ]
-                                    : null,
+                      children: List.generate(pages.length, (index) {
+                        final isCompleted = index < _currentPage;
+                        final isCurrent = index == _currentPage;
+                        return Expanded(
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => _goToPage(index),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 3,
+                                vertical: 6,
+                              ),
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 280),
+                                curve: Curves.easeOutCubic,
+                                height: isCurrent ? 5 : 4,
+                                decoration: BoxDecoration(
+                                  color:
+                                      isCurrent || isCompleted
+                                          ? _accentColor
+                                          : Colors.white.withAlpha(75),
+                                  borderRadius: BorderRadius.circular(4),
+                                  boxShadow:
+                                      isCurrent
+                                          ? [
+                                            BoxShadow(
+                                              color: _accentColor.withAlpha(
+                                                180,
+                                              ),
+                                              blurRadius: 8,
+                                            ),
+                                          ]
+                                          : null,
+                                ),
+                              ),
+                            ),
                           ),
                         );
                       }),
                     ),
-
-                    // NEXT / START GAME BUTTON
-                    SizedBox(
-                      width: 110,
-                      child: BouncyGameButton(
-                        onTap: () {
-                          if (_currentPage < pages.length - 1) {
-                            _pageController.nextPage(
-                              duration: const Duration(milliseconds: 300),
-                              curve: Curves.easeOutCubic,
-                            );
-                          } else {
-                            _handleStartGame();
-                          }
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors:
-                                  _currentPage == pages.length - 1
-                                      ? [
-                                        const Color(0xFFFFEA00),
-                                        const Color(0xFFFF9100),
-                                      ]
-                                      : [
-                                        _accentColor,
-                                        _accentColor.withAlpha(200),
-                                      ],
+                    if (widget.isRevisiting) ...[
+                      const SizedBox(height: 6),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: BouncyGameButton(
+                          onTap: _handleStartGame,
+                          child: Container(
+                            width: 36,
+                            height: 36,
+                            decoration: BoxDecoration(
+                              color: Colors.black.withAlpha(110),
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: Colors.white.withAlpha(65),
+                                width: 1.2,
+                              ),
                             ),
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: Colors.white, width: 2),
-                            boxShadow: [
-                              BoxShadow(
-                                color: _accentColor.withAlpha(120),
-                                blurRadius: 10,
-                                offset: const Offset(0, 3),
-                              ),
-                            ],
-                          ),
-                          child: Center(
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                _currentPage == pages.length - 1
-                                    ? (widget.isFirstAppLaunch
-                                        ? "GET STARTED"
-                                        : (widget.isRevisiting
-                                            ? "GOT IT!"
-                                            : "LET'S PLAY!"))
-                                    : "NEXT",
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w900,
-                                  fontSize: 12,
-                                  color: Colors.black,
-                                  letterSpacing: 1,
-                                ),
-                              ),
+                            child: const Icon(
+                              Icons.close_rounded,
+                              color: Colors.white,
+                              size: 20,
                             ),
                           ),
                         ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
               ),
-            ],
+            ),
           ),
-        ),
-      ),
-    );
-  }
 
-  Widget _buildOnboardingPageCard(
-    BuildContext context,
-    _OnboardingPageData data,
-    bool isDark,
-  ) {
-    return Center(
-      child: SingleChildScrollView(
-        physics: const BouncingScrollPhysics(),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 28.0, vertical: 16.0),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              // Badge Pill
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 7,
-                ),
-                decoration: BoxDecoration(
-                  color: _accentColor.withAlpha(isDark ? 55 : 35),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: _accentColor.withAlpha(200),
-                    width: 1.5,
+          // 3. BOTTOM OVERLAID TUTORIAL TEXT + NAVIGATION CONTROLS
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: IgnorePointer(
+              ignoring: false,
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(22, 0, 22, 18),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Animated Step Badge + Title + Description on top of image
+                      AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 280),
+                        switchInCurve: Curves.easeOutCubic,
+                        switchOutCurve: Curves.easeInCubic,
+                        transitionBuilder: (child, animation) {
+                          return FadeTransition(
+                            opacity: animation,
+                            child: SlideTransition(
+                              position: Tween<Offset>(
+                                begin: const Offset(0, 0.08),
+                                end: Offset.zero,
+                              ).animate(animation),
+                              child: child,
+                            ),
+                          );
+                        },
+                        child: _buildTextOverlay(
+                          pages[_currentPage],
+                          pages.length,
+                        ),
+                      ),
+
+                      const SizedBox(height: 18),
+
+                      // Interactive Navigation Row
+                      Row(
+                        children: [
+                          if (_currentPage > 0) ...[
+                            BouncyGameButton(
+                              onTap: () => _goToPage(_currentPage - 1),
+                              child: Container(
+                                height: 50,
+                                width: 54,
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withAlpha(30),
+                                  borderRadius: BorderRadius.circular(16),
+                                  border: Border.all(
+                                    color: Colors.white.withAlpha(70),
+                                    width: 1.5,
+                                  ),
+                                ),
+                                child: const Icon(
+                                  Icons.arrow_back_rounded,
+                                  color: Colors.white,
+                                  size: 22,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                          ],
+                          Expanded(
+                            child: BouncyGameButton(
+                              onTap: () {
+                                if (!isLastPage) {
+                                  _goToPage(_currentPage + 1);
+                                } else {
+                                  _handleStartGame();
+                                }
+                              },
+                              child: Container(
+                                height: 50,
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    colors:
+                                        isLastPage
+                                            ? const [
+                                              Color(0xFFFFEA00),
+                                              Color(0xFFFF9100),
+                                            ]
+                                            : [
+                                              _accentColor,
+                                              _accentColor.withAlpha(220),
+                                            ],
+                                  ),
+                                  borderRadius: BorderRadius.circular(16),
+                                  border: Border.all(
+                                    color: Colors.white,
+                                    width: 2,
+                                  ),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: _accentColor.withAlpha(110),
+                                      blurRadius: 14,
+                                      offset: const Offset(0, 4),
+                                    ),
+                                  ],
+                                ),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Text(
+                                      isLastPage
+                                          ? (widget.isFirstAppLaunch
+                                              ? "GET STARTED"
+                                              : (widget.isRevisiting
+                                                  ? "GOT IT!"
+                                                  : "LET'S PLAY!"))
+                                          : "NEXT",
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w900,
+                                        fontSize: 15,
+                                        color: Colors.black,
+                                        letterSpacing: 1.1,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Icon(
+                                      isLastPage
+                                          ? Icons.play_arrow_rounded
+                                          : Icons.arrow_forward_rounded,
+                                      color: Colors.black,
+                                      size: 20,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: _accentColor.withAlpha(90),
-                      blurRadius: 14,
-                    ),
-                  ],
-                ),
-                child: Text(
-                  data.badgeText,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w900,
-                    color: isDark ? Colors.white : const Color(0xFF1E1938),
-                    letterSpacing: 1.6,
-                  ),
                 ),
               ),
-              const SizedBox(height: 32),
-
-              // Hero Graphic / Illustration
-              _buildHeroIllustration(context, data, isDark),
-
-              const SizedBox(height: 24),
-
-              // Headline Title
-              Text(
-                data.title,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 25,
-                  fontWeight: FontWeight.w900,
-                  color: isDark ? Colors.white : const Color(0xFF0F0C1C),
-                  letterSpacing: 1.0,
-                  height: 1.25,
-                  shadows: [
-                    Shadow(
-                      color: isDark ? Colors.black54 : Colors.black12,
-                      blurRadius: 8,
-                      offset: const Offset(0, 3),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              // Description
-              Text(
-                data.description,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                  color: isDark ? Colors.white70 : const Color(0xFF332F4C),
-                  height: 1.45,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildHeroIllustration(
-    BuildContext context,
-    _OnboardingPageData data,
-    bool isDark,
-  ) {
-    // if (data.customGraphic != null) {
-    //   return data.customGraphic!;
-    // }
-
-    final screenHeight = MediaQuery.sizeOf(context).height;
-    final illustrationHeight = (screenHeight * 0.28).clamp(180.0, 260.0);
-    final folder = isDark ? 'dark' : 'light';
-    final imagePath = 'assets/images/onboaring/$folder/${data.stepNumber}.webp';
-
-    return Container(
-      height: illustrationHeight,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color:
-              isDark ? Colors.white.withAlpha(45) : Colors.black.withAlpha(25),
-          width: 2.0,
-        ),
-        boxShadow: [
-          // 3D bottom bevel shadow
-          BoxShadow(
-            color: isDark ? const Color(0xFF0C091A) : Colors.black26,
-            offset: const Offset(0, 8),
-            blurRadius: 0,
-          ),
-          // Ambient theme glow
-          BoxShadow(
-            color: _accentColor.withAlpha(isDark ? 60 : 40),
-            blurRadius: 24,
-            spreadRadius: 2,
+            ),
           ),
         ],
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(22),
-        child: Image.asset(
-          imagePath,
-          fit: BoxFit.contain,
-          cacheWidth: 800,
-          errorBuilder: (context, error, stackTrace) {
-            return Container(
-              width: 140,
-              height: 140,
+    );
+  }
+
+  Widget _buildTextOverlay(_OnboardingPageData data, int totalSteps) {
+    return Column(
+      key: ValueKey<int>(data.stepNumber),
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Step Pill + Badge
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
               decoration: BoxDecoration(
-                color: _accentColor.withAlpha(isDark ? 45 : 35),
-                shape: BoxShape.circle,
-                border: Border.all(color: _accentColor, width: 3.0),
+                color: _accentColor,
+                borderRadius: BorderRadius.circular(12),
+                boxShadow: [
+                  BoxShadow(color: _accentColor.withAlpha(120), blurRadius: 10),
+                ],
               ),
-              child: Center(
-                child: Text("🎴", style: const TextStyle(fontSize: 60)),
+              child: Text(
+                "STEP ${data.stepNumber}/$totalSteps  •  ${data.badgeText}",
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w900,
+                  color: Colors.black,
+                  letterSpacing: 1.1,
+                ),
               ),
-            );
-          },
+            ),
+          ],
         ),
-      ),
+        const SizedBox(height: 10),
+
+        // Headline Title
+        Text(
+          data.title,
+          style: const TextStyle(
+            fontSize: 24,
+            fontWeight: FontWeight.w900,
+            color: Colors.white,
+            letterSpacing: 0.6,
+            height: 1.18,
+            shadows: [
+              Shadow(
+                color: Colors.black87,
+                blurRadius: 12,
+                offset: Offset(0, 2),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+
+        // Description (fixed 3-line height so text above never shifts)
+        SizedBox(
+          height: 62,
+          child: Text(
+            data.description,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 14.5,
+              fontWeight: FontWeight.w600,
+              color: Colors.white.withAlpha(235),
+              height: 1.4,
+              shadows: const [
+                Shadow(
+                  color: Colors.black87,
+                  blurRadius: 8,
+                  offset: Offset(0, 1),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFullScreenPage(
+    BuildContext context,
+    _OnboardingPageData data,
+    bool isDark,
+  ) {
+    final folder = isDark ? 'dark' : 'light';
+    final imagePath = 'assets/images/onboaring/$folder/${data.stepNumber}.webp';
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        // 1. Scaled & blurred background of the same image
+        Transform.scale(
+          scale: 1.2,
+          child: ImageFiltered(
+            imageFilter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+            child: Image.asset(imagePath, fit: BoxFit.cover),
+          ),
+        ),
+
+        // 2. Sharp 3:4 image with feathered top & bottom edges (BlendMode.dstIn)
+        Align(
+          alignment: const Alignment(0, -0.18),
+          child: ShaderMask(
+            blendMode: BlendMode.dstIn,
+            shaderCallback: (Rect bounds) {
+              return const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                stops: [0.0, 0.12, 0.85, 1.0],
+                colors: [
+                  Colors.transparent, // fades out top edge
+                  Colors.white, // fully opaque middle
+                  Colors.white, // fully opaque middle
+                  Colors.transparent, // fades out bottom edge
+                ],
+              ).createShader(bounds);
+            },
+            child: SizedBox(
+              width: double.infinity,
+              child: Image.asset(imagePath, fit: BoxFit.fitWidth),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
 
-const Color _accentColor = Color(0xFFFFEA00);
+const Color _accentColor = Color(0xFFFFD600);
 
 class _OnboardingPageData {
   final int stepNumber;

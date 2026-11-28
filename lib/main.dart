@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -9,7 +8,6 @@ import 'package:guess_up/blocs/deck/deck_cubit.dart';
 import 'package:guess_up/blocs/theme/theme_cubit.dart';
 import 'package:guess_up/blocs/theme/theme_state.dart';
 import 'package:guess_up/constants/app_info.dart';
-import 'package:guess_up/data/sync/deck_sync_service.dart';
 import 'package:guess_up/screens/animated_splash_screen.dart';
 import 'package:guess_up/services/audio_service.dart';
 import 'package:guess_up/services/storage_service.dart';
@@ -39,11 +37,6 @@ void main() async {
   final storageService = GameStorageService();
   await storageService.init();
 
-  // Bootstrap deck migration/seed before UI; network checks happen in background.
-  final deckSyncService = DeckSyncService();
-  await deckSyncService.bootstrap();
-  unawaited(deckSyncService.maybeScheduledCheck());
-
   // 2. Hardware Accelerometer Availability Check
   try {
     final isAccelSupported =
@@ -68,11 +61,7 @@ void main() async {
       providers: [
         BlocProvider<ThemeCubit>(create: (_) => ThemeCubit(storageService)),
         BlocProvider<DeckCubit>(
-          create:
-              (_) => DeckCubit(
-                storageService: storageService,
-                syncService: deckSyncService,
-              )..loadDecks(),
+          create: (_) => DeckCubit(storageService: storageService)..loadDecks(),
         ),
       ],
       child: const MyApp(),
@@ -88,8 +77,6 @@ class MyApp extends StatefulWidget {
 }
 
 class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
-  final DeckSyncService _deckSyncService = DeckSyncService();
-
   @override
   void initState() {
     super.initState();
@@ -103,11 +90,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   }
 
   @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      unawaited(_deckSyncService.maybeScheduledCheck());
-    }
-  }
+  void didChangeAppLifecycleState(AppLifecycleState state) {}
 
   @override
   Widget build(BuildContext context) {

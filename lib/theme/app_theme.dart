@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 class AppTheme {
   // --- 1. VIBRANT COLOR PALETTE (Yellow & Black) ---
@@ -61,7 +62,7 @@ class AppTheme {
     );
   }
 
-  static final TextTheme _baseTextTheme = const TextTheme(
+  static final TextTheme _baseTextTheme = TextTheme(
     // Massive text for the Game Word (LilitaOne)
     displayLarge: TextStyle(
       fontFamily: fontFamily,
@@ -70,7 +71,7 @@ class AppTheme {
       letterSpacing: -1.5,
     ),
     displayMedium: TextStyle(
-      fontFamily: fontFamily,
+      fontFamily: GoogleFonts.lilitaOne().fontFamily,
       fontSize: 42,
       fontWeight: FontWeight.w800,
       letterSpacing: -0.5,
@@ -115,18 +116,21 @@ class AppTheme {
       fontWeight: FontWeight.w600,
     ),
 
-    // Body text (Clean System Font)
+    // Body text (LilitaOne, lighter weight)
     bodyLarge: TextStyle(
+      fontFamily: fontFamily,
       fontSize: 16,
-      fontWeight: FontWeight.w600,
+      fontWeight: FontWeight.w400,
     ),
     bodyMedium: TextStyle(
+      fontFamily: fontFamily,
       fontSize: 14,
-      fontWeight: FontWeight.w500,
+      fontWeight: FontWeight.w400,
     ),
     bodySmall: TextStyle(
+      fontFamily: fontFamily,
       fontSize: 12,
-      fontWeight: FontWeight.w500,
+      fontWeight: FontWeight.w400,
     ),
 
     // Buttons & Labels (LilitaOne)
@@ -374,7 +378,6 @@ class AppTheme {
     );
   }
 }
-
 
 /// Semantic game color tokens that adapt to light/dark theme.
 ///

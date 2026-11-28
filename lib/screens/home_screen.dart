@@ -6,7 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:guess_up/data/local/hive/deck_hive.dart';
 import 'package:guess_up/data/local/hive/hive_boxes.dart';
 import 'package:guess_up/data/mappers/deck_mappers.dart';
-import 'package:guess_up/data/sync/deck_sync_service.dart';
+import 'package:guess_up/data/repositories/deck_repository.dart';
 import 'package:guess_up/domain/models/deck.dart';
 import 'package:guess_up/models/team_match_state.dart';
 import 'package:guess_up/screens/create_custom_deck_screen.dart';
@@ -37,6 +37,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final GameStorageService _storageService = GameStorageService();
   final GameAudioEngine _audioEngine = GameAudioEngine();
+  final DeckRepository _deckRepository = DeckRepository();
 
   List<Deck> _decks = [];
   Set<String> _selectedDeckIds = {};
@@ -138,37 +139,48 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _subscribeToDecks() async {
     _decksBox = await Hive.openBox<DeckHive>(HiveBoxes.decks);
-    _reloadDecksFromBox();
 
-    _decksSubscription = _decksBox!.watch().listen((_) {
+    // Initial pipeline: Check internet -> Check Hive -> Use JSON fallback
+    final initialDecks = await _deckRepository.loadDecks();
+    _applyDecks(initialDecks);
+
+    _decksSubscription = _decksBox!.watch().listen((_) async {
       if (!mounted) return;
-      _reloadDecksFromBox();
+      await _reloadDecksFromBox();
     });
   }
 
-  void _reloadDecksFromBox() {
+  Future<void> _reloadDecksFromBox() async {
     if (_decksBox == null || !_decksBox!.isOpen) return;
 
+    List<Deck> list = _decksBox!.values
+        .where((hive) => hive.isAvailable)
+        .map((hive) => DeckMapper.fromHive(hive))
+        .toList();
+
+    // If Hive has no regular decks (e.g. offline first launch), use JSON fallback in memory
+    if (list.isEmpty) {
+      list = await _deckRepository.loadBundledJsonDecks();
+    }
+
+    _applyDecks(list);
+  }
+
+  void _applyDecks(List<Deck> list) {
     final favIds = _storageService.getFavoriteDeckIds().toSet();
-
-    final list =
-        _decksBox!.values
-            .where((hive) => hive.isAvailable)
-            .map((hive) => DeckMapper.fromHive(hive))
-            .toList();
-
-    list.sort((a, b) {
+    final sorted = List<Deck>.from(list);
+    sorted.sort((a, b) {
       if (a.isTrending != b.isTrending) return a.isTrending ? -1 : 1;
       if (a.sortOrder != b.sortOrder) return a.sortOrder.compareTo(b.sortOrder);
       return a.name.toLowerCase().compareTo(b.name.toLowerCase());
     });
 
     final persistedDeckIds = _storageService.getLastDeckIds();
-    String targetId = list.isNotEmpty ? list.first.id : "";
+    String targetId = sorted.isNotEmpty ? sorted.first.id : "";
 
     if (persistedDeckIds.isNotEmpty) {
       for (final id in persistedDeckIds) {
-        if (list.any((d) => d.id == id)) {
+        if (sorted.any((d) => d.id == id)) {
           targetId = id;
           break;
         }
@@ -177,13 +189,13 @@ class _HomeScreenState extends State<HomeScreen> {
 
     if (mounted) {
       setState(() {
-        _decks = list;
+        _decks = sorted;
         _favoriteDeckIds = favIds;
-        if (!_selectedDeckIds.any((id) => list.any((d) => d.id == id))) {
+        if (!_selectedDeckIds.any((id) => sorted.any((d) => d.id == id))) {
           _selectedDeckIds =
               targetId.isNotEmpty
                   ? {targetId}
-                  : (list.isNotEmpty ? {list.first.id} : {});
+                  : (sorted.isNotEmpty ? {sorted.first.id} : {});
         }
         _isLoading = false;
       });
@@ -191,20 +203,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _handlePullToRefresh() async {
-    // final result = await _deckSyncService.checkForUpdates(force: true);
-
-    if (!mounted) return;
-
-    // if (result.decksAdded > 0 || result.decksUpdated > 0) {
-    //   final total = result.decksAdded + result.decksUpdated;
-    //   ScaffoldMessenger.of(context).showSnackBar(
-    //     SnackBar(
-    //       content: Text('Updated $total deck${total > 1 ? "s" : ""}!'),
-    //       behavior: SnackBarBehavior.floating,
-    //       duration: const Duration(seconds: 3),
-    //     ),
-    //   );
-    // }
+    await _handleRefreshDecks();
   }
 
   @override
@@ -1595,23 +1594,35 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _handleRefreshDecks() async {
     _audioEngine.extraLightImpact();
-    try {
-      final syncService = DeckSyncService();
-      final result = await syncService.checkForUpdates(force: true);
-      _reloadDecksFromBox();
+    final isOnline = await _deckRepository.hasInternetConnection();
+    if (!isOnline) {
       if (mounted) {
-        if (result.decksUpdated > 0 || result.decksAdded > 0) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                "Updated ${result.decksUpdated + result.decksAdded} decks! 🎉",
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-              backgroundColor: const Color(0xFF00E676),
-              duration: const Duration(seconds: 2),
-            ),
-          );
-        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("No internet connection - using offline decks."),
+            behavior: SnackBarBehavior.floating,
+            duration: Duration(seconds: 2),
+          ),
+        );
+      }
+      return;
+    }
+
+    try {
+      final success = await _deckRepository.syncFromFirestore();
+      final updated = _deckRepository.getDecksFromHive();
+      if (updated.isNotEmpty) {
+        _applyDecks(updated);
+      }
+      if (mounted && success) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("Decks updated from cloud! 🎉"),
+            backgroundColor: Color(0xFF00E676),
+            behavior: SnackBarBehavior.floating,
+            duration: Duration(seconds: 2),
+          ),
+        );
       }
     } catch (e) {
       debugPrint('[HomeScreen] Pull-to-refresh error: $e');
