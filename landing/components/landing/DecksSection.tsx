@@ -150,7 +150,7 @@ export function DecksSection() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ duration: 0.3, delay: idx * 0.04 }}
-              className={`min-w-[82vw] sm:min-w-0 snap-center self-stretch min-h-[280px] sm:min-h-[300px] p-5 sm:p-6 rounded-3xl bg-brand-surface border ${deck.borderAccent} shadow-sm hover:shadow-lg transition-all flex flex-col justify-between h-full relative overflow-hidden select-none`}
+              className={`min-w-[82vw] sm:min-w-0 snap-center self-stretch min-h-75 p-5 sm:p-6 rounded-3xl bg-brand-surface border ${deck.borderAccent} shadow-sm hover:shadow-lg transition-all flex flex-col justify-between h-full relative overflow-hidden select-none`}
             >
               <div
                 className={`absolute inset-0 bg-linear-to-br ${deck.gradient} pointer-events-none`}

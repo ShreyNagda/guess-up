@@ -46,47 +46,47 @@ export function Navbar() {
             BUJHO
           </span>
           <span className="hidden md:inline-block ml-1 px-2.5 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-500 text-[10px] sm:text-xs font-extrabold tracking-wide select-none uppercase">
-            Live on Google Play
+            Live
           </span>
         </Link>
 
         {/* Center: Quick navigation links with smooth scrolling */}
-        <div className="hidden md:flex items-center gap-6 font-manrope text-xs font-extrabold uppercase tracking-wider text-brand-muted">
-          <a
+        <div className="hidden lg:flex items-center gap-6 font-manrope text-xs font-extrabold uppercase tracking-wider text-brand-muted">
+          <Link
             href="#how-to-play"
             onClick={(e) => handleAnchorClick(e, "#how-to-play")}
             className="hover:text-brand-text transition-colors cursor-pointer"
           >
             How to Play
-          </a>
-          <a
+          </Link>
+          <Link
             href="#decks"
             onClick={(e) => handleAnchorClick(e, "#decks")}
             className="hover:text-brand-text transition-colors cursor-pointer"
           >
             Decks
-          </a>
-          <a
+          </Link>
+          <Link
             href="#faq"
             onClick={(e) => handleAnchorClick(e, "#faq")}
             className="hover:text-brand-text transition-colors cursor-pointer"
           >
             FAQ
-          </a>
-          <a
+          </Link>
+          <Link
             href="#beta"
             onClick={(e) => handleAnchorClick(e, "#beta")}
             className="hover:text-brand-text transition-colors cursor-pointer"
           >
             Beta Club
-          </a>
+          </Link>
         </div>
 
         {/* Right: Theme toggle + Download on Play Store button */}
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           <ThemeToggle />
 
-          <a
+          <Link
             href={PLAY_STORE_WEB_URL}
             target="_blank"
             rel="noopener noreferrer"
@@ -102,7 +102,7 @@ export function Navbar() {
             />
             <span className="sm:hidden">Get App</span>
             <span className="hidden sm:inline">Get on Play Store</span>
-          </a>
+          </Link>
         </div>
       </nav>
     </header>

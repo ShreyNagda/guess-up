@@ -5,6 +5,7 @@ import Image from "next/image";
 import { motion } from "framer-motion";
 import { useTheme } from "next-themes";
 import { PLAY_STORE_WEB_URL } from "@/lib/config";
+import { Check } from "lucide-react";
 
 export function HeroSection() {
   const { theme, resolvedTheme } = useTheme();
@@ -39,7 +40,7 @@ export function HeroSection() {
           className="flex flex-col items-center"
         >
           {/* Status Badge */}
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-500 text-[11px] sm:text-xs font-black uppercase tracking-wider mb-3.5 sm:mb-5 select-none">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 text-[10px] sm:text-xs font-black uppercase tracking-wider mb-3.5 sm:mb-5 select-none">
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
             <span>Now Live on Google Play</span>
           </div>
@@ -92,19 +93,19 @@ export function HeroSection() {
           {/* Micro-copy value props */}
           <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] sm:text-sm font-manrope font-extrabold text-brand-muted mb-7 sm:mb-10 select-none">
             <span className="flex items-center gap-1">
-              <span className="text-emerald-500">✓</span> 100% Free
+              <Check className="text-emerald-500" /> 100% Free
             </span>
             <span className="text-brand-border">•</span>
             <span className="flex items-center gap-1">
-              <span className="text-emerald-500">✓</span> Zero Ads
+              <Check className="text-emerald-500" /> Zero Ads
             </span>
             <span className="text-brand-border">•</span>
             <span className="flex items-center gap-1">
-              <span className="text-emerald-500">✓</span> Offline
+              <Check className="text-emerald-500" /> Offline
             </span>
             <span className="text-brand-border">•</span>
             <span className="flex items-center gap-1">
-              <span className="text-emerald-500">✓</span> Android 8.0+
+              <Check className="text-emerald-500" /> Android 8.0+
             </span>
           </div>
 
