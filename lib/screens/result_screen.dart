@@ -918,8 +918,10 @@ class _ResultScreenState extends State<ResultScreen> {
                               const SizedBox(height: 10),
 
                               // Quick Stat Chips: Correct, Passed, Accuracy
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
+                              Wrap(
+                                alignment: WrapAlignment.center,
+                                spacing: 8,
+                                runSpacing: 6,
                                 children: [
                                   Container(
                                     padding: const EdgeInsets.symmetric(
@@ -952,7 +954,6 @@ class _ResultScreenState extends State<ResultScreen> {
                                       ],
                                     ),
                                   ),
-                                  const SizedBox(width: 8),
                                   Container(
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 10,

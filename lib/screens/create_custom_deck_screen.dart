@@ -365,14 +365,19 @@ class _CreateCustomDeckScreenState extends State<CreateCustomDeckScreen> {
                           ),
                         ),
                       ),
-                      Text(
-                        widget.existingDeck != null
-                            ? "EDIT DECK"
-                            : "CREATE DECK",
-                        style: theme.textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 2.0,
-                          color: textColor,
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            widget.existingDeck != null
+                                ? "EDIT DECK"
+                                : "CREATE DECK",
+                            style: theme.textTheme.headlineSmall?.copyWith(
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 2.0,
+                              color: textColor,
+                            ),
+                          ),
                         ),
                       ),
                       BouncyGameButton(

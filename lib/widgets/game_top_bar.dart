@@ -44,11 +44,111 @@ class GameTopBar extends StatelessWidget {
     final isTeamMode = teamMatchState?.isTeamMode == true;
     final teamColor = teamMatchState?.currentTeamColor ?? AppTheme.teamAColor;
 
-    return SizedBox(
-      height: timerSize,
-      child: Stack(
-        alignment: Alignment.center,
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: timerSize),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        "SCORE",
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: topBarSubtextColor,
+                          fontSize: 11,
+                          letterSpacing: 1.5,
+                        ),
+                      ),
+                      RollingScoreTicker(
+                        targetScore: score,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w900,
+                          fontSize: 36,
+                          color: topBarTextColor,
+                          height: 1.0,
+                          shadows: [
+                            Shadow(
+                              color: isDark ? Colors.black87 : Colors.black12,
+                              blurRadius: 8,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (isTeamMode) ...[
+                    const SizedBox(width: 10),
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color:
+                              teamMatchState!.isTiebreaker
+                                  ? Colors.deepOrangeAccent.withAlpha(45)
+                                  : teamColor.withAlpha(45),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color:
+                                teamMatchState!.isTiebreaker
+                                    ? Colors.deepOrangeAccent
+                                    : teamColor,
+                            width: 1.5,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              teamMatchState!.isTiebreaker
+                                  ? CupertinoIcons.bolt_fill
+                                  : CupertinoIcons.shield_fill,
+                              size: 14,
+                              color:
+                                  teamMatchState!.isTiebreaker
+                                      ? Colors.deepOrangeAccent
+                                      : teamColor,
+                            ),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                teamMatchState!.isTiebreaker
+                                    ? "TIEBREAKER: ${teamMatchState!.currentTeamName}"
+                                    : teamMatchState!.currentTeamName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 12,
+                                  color:
+                                      teamMatchState!.isTiebreaker
+                                          ? Colors.deepOrangeAccent
+                                          : teamColor,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
           RepaintBoundary(
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 200),
@@ -85,124 +185,40 @@ class GameTopBar extends StatelessWidget {
                       strokeCap: StrokeCap.round,
                     ),
                   ),
-                  Text(
-                    "$remainingTime",
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w900,
-                      fontSize: isCriticalTime ? 32 : 28,
-                      color: timerColor,
-                      height: 1.0,
+                  Padding(
+                    padding: const EdgeInsets.all(8.0),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        "$remainingTime",
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          fontWeight: FontWeight.w900,
+                          fontSize: isCriticalTime ? 32 : 28,
+                          color: timerColor,
+                          height: 1.0,
+                        ),
+                      ),
                     ),
                   ),
                 ],
               ),
             ),
           ),
-
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      "SCORE",
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: topBarSubtextColor,
-                        fontSize: 11,
-                        letterSpacing: 1.5,
-                      ),
-                    ),
-                    RollingScoreTicker(
-                      targetScore: score,
-                      style: TextStyle(
-                        fontWeight: FontWeight.w900,
-                        fontSize: 36,
-                        color: topBarTextColor,
-                        height: 1.0,
-                        shadows: [
-                          Shadow(
-                            color: isDark ? Colors.black87 : Colors.black12,
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: IconButton(
+                icon: Icon(
+                  isGamePaused
+                      ? CupertinoIcons.play_fill
+                      : CupertinoIcons.pause_fill,
+                  size: 38,
+                  color: topBarTextColor,
                 ),
-                if (isTeamMode) ...[
-                  const SizedBox(width: 14),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color:
-                          teamMatchState!.isTiebreaker
-                              ? Colors.deepOrangeAccent.withAlpha(45)
-                              : teamColor.withAlpha(45),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color:
-                            teamMatchState!.isTiebreaker
-                                ? Colors.deepOrangeAccent
-                                : teamColor,
-                        width: 1.5,
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          teamMatchState!.isTiebreaker
-                              ? CupertinoIcons.bolt_fill
-                              : CupertinoIcons.shield_fill,
-                          size: 14,
-                          color:
-                              teamMatchState!.isTiebreaker
-                                  ? Colors.deepOrangeAccent
-                                  : teamColor,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          teamMatchState!.isTiebreaker
-                              ? "TIEBREAKER: ${teamMatchState!.currentTeamName}"
-                              : teamMatchState!.currentTeamName,
-                          style: TextStyle(
-                            fontWeight: FontWeight.w900,
-                            fontSize: 12,
-                            color:
-                                teamMatchState!.isTiebreaker
-                                    ? Colors.deepOrangeAccent
-                                    : teamColor,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          Align(
-            alignment: Alignment.centerRight,
-            child: IconButton(
-              icon: Icon(
-                isGamePaused
-                    ? CupertinoIcons.play_fill
-                    : CupertinoIcons.pause_fill,
-                size: 38,
-                color: topBarTextColor,
+                padding: const EdgeInsets.all(12),
+                constraints: const BoxConstraints(minWidth: 52, minHeight: 52),
+                onPressed: onPauseToggle,
               ),
-              padding: const EdgeInsets.all(12),
-              constraints: const BoxConstraints(minWidth: 52, minHeight: 52),
-              onPressed: onPauseToggle,
             ),
           ),
         ],

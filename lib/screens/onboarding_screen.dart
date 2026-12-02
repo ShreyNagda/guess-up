@@ -429,22 +429,34 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-              decoration: BoxDecoration(
-                color: _accentColor,
-                borderRadius: BorderRadius.circular(12),
-                boxShadow: [
-                  BoxShadow(color: _accentColor.withAlpha(120), blurRadius: 10),
-                ],
-              ),
-              child: Text(
-                "STEP ${data.stepNumber}/$totalSteps  •  ${data.badgeText}",
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w900,
-                  color: Colors.black,
-                  letterSpacing: 1.1,
+            Flexible(
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: _accentColor,
+                  borderRadius: BorderRadius.circular(12),
+                  boxShadow: [
+                    BoxShadow(
+                      color: _accentColor.withAlpha(120),
+                      blurRadius: 10,
+                    ),
+                  ],
+                ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    "STEP ${data.stepNumber}/$totalSteps  •  ${data.badgeText}",
+                    maxLines: 1,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w900,
+                      color: Colors.black,
+                      letterSpacing: 1.1,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -472,13 +484,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         ),
         const SizedBox(height: 8),
 
-        // Description (fixed 3-line height so text above never shifts)
-        SizedBox(
-          height: 62,
+        // Description (min 3-line height so text above rarely shifts, expands on scaled text)
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 62),
           child: Text(
             data.description,
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontSize: 14.5,
               fontWeight: FontWeight.w600,

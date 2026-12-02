@@ -84,264 +84,287 @@ class _QuickSettingsModalState extends State<QuickSettingsModal> {
       ),
       child: SafeArea(
         top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Handle bar
-            Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: isDark ? Colors.white24 : Colors.black12,
-                  borderRadius: BorderRadius.circular(2),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Handle bar
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: isDark ? Colors.white24 : Colors.black12,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 14),
+              const SizedBox(height: 14),
 
-            // Header Title Bar
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
-                  children: [
-                    Icon(
-                      CupertinoIcons.gear_alt_fill,
-                      size: 22,
-                      color: primaryColor,
-                    ),
-                    const SizedBox(width: 10),
-                    Text(
-                      "QUICK SETTINGS",
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 1.5,
-                        color: textColor,
-                      ),
-                    ),
-                  ],
-                ),
-                IconButton(
-                  icon: Icon(
-                    CupertinoIcons.xmark_circle_fill,
-                    color: textColor.withAlpha(180),
-                  ),
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-
-            // --- 1. Appearance Section ---
-            _buildSectionTitle("APPEARANCE", textColor),
-            Row(
-              children: [
-                Expanded(
-                  child: _buildThemeButton(
-                    ThemeMode.light,
-                    "Light",
-                    CupertinoIcons.sun_max_fill,
-                    isDark,
-                    primaryColor,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _buildThemeButton(
-                    ThemeMode.dark,
-                    "Dark",
-                    CupertinoIcons.moon_stars_fill,
-                    isDark,
-                    primaryColor,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _buildThemeButton(
-                    ThemeMode.system,
-                    "System",
-                    CupertinoIcons.device_desktop,
-                    isDark,
-                    primaryColor,
-                  ),
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 14),
-
-            // --- 2. Audio & Haptics Section ---
-            _buildSectionTitle("AUDIO & HAPTICS", textColor),
-            Row(
-              children: [
-                Expanded(
-                  child: _buildToggleButton(
-                    "Music",
-                    _music
-                        ? CupertinoIcons.music_note
-                        : CupertinoIcons.speaker_slash_fill,
-                    _music,
-                    () {
-                      _audioEngine.extraLightImpact();
-                      final val = !_music;
-                      setState(() => _music = val);
-                      _storageService.setMusicEnabled(val);
-                      if (val) {
-                        _audioEngine.startBgm();
-                      } else {
-                        _audioEngine.stopBgm();
-                      }
-                    },
-                    primaryColor,
-                    isDark,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _buildToggleButton(
-                    "Sounds",
-                    _sfx ? CupertinoIcons.volume_up : CupertinoIcons.volume_off,
-                    _sfx,
-                    () {
-                      _audioEngine.extraLightImpact();
-                      final val = !_sfx;
-                      setState(() => _sfx = val);
-                      _storageService.setSfxEnabled(val);
-                      if (val) _audioEngine.playCorrectSfx();
-                    },
-                    primaryColor,
-                    isDark,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _buildToggleButton(
-                    "Haptics",
-                    _haptics
-                        ? CupertinoIcons.device_phone_portrait
-                        : CupertinoIcons.device_phone_portrait,
-                    _haptics,
-                    () {
-                      _audioEngine.extraLightImpact();
-                      final val = !_haptics;
-                      setState(() => _haptics = val);
-                      _storageService.setHapticsEnabled(val);
-                      if (val) _audioEngine.mediumImpact();
-                    },
-                    primaryColor,
-                    isDark,
-                  ),
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 18),
-
-            // Quick Nav Action Buttons
-            Row(
-              children: [
-                Expanded(
-                  child: BouncyGameButton(
-                    onTap: () {
-                      Navigator.of(context).pop();
-                      Navigator.of(context).push(
-                        CupertinoPageRoute(
-                          builder:
-                              (_) => const OnboardingScreen(isRevisiting: true),
+              // Header Title Bar
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Icon(
+                          CupertinoIcons.gear_alt_fill,
+                          size: 22,
+                          color: primaryColor,
                         ),
-                      );
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      decoration: BoxDecoration(
-                        color:
-                            isDark
-                                ? const Color(0xFF261F47)
-                                : Colors.grey.shade100,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: isDark ? Colors.white24 : Colors.black12,
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            CupertinoIcons.question_circle_fill,
-                            size: 18,
-                            color: textColor,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            "HOW TO PLAY",
+                        const SizedBox(width: 10),
+                        Flexible(
+                          child: Text(
+                            "QUICK SETTINGS",
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 12,
+                              fontSize: 18,
                               fontWeight: FontWeight.w900,
+                              letterSpacing: 1.5,
                               color: textColor,
-                              letterSpacing: 0.8,
                             ),
                           ),
-                        ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    icon: Icon(
+                      CupertinoIcons.xmark_circle_fill,
+                      color: textColor.withAlpha(180),
+                    ),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+
+              // --- 1. Appearance Section ---
+              _buildSectionTitle("APPEARANCE", textColor),
+              Row(
+                children: [
+                  Expanded(
+                    child: _buildThemeButton(
+                      ThemeMode.light,
+                      "Light",
+                      CupertinoIcons.sun_max_fill,
+                      isDark,
+                      primaryColor,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _buildThemeButton(
+                      ThemeMode.dark,
+                      "Dark",
+                      CupertinoIcons.moon_stars_fill,
+                      isDark,
+                      primaryColor,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _buildThemeButton(
+                      ThemeMode.system,
+                      "System",
+                      CupertinoIcons.device_desktop,
+                      isDark,
+                      primaryColor,
+                    ),
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 14),
+
+              // --- 2. Audio & Haptics Section ---
+              _buildSectionTitle("AUDIO & HAPTICS", textColor),
+              Row(
+                children: [
+                  Expanded(
+                    child: _buildToggleButton(
+                      "Music",
+                      _music
+                          ? CupertinoIcons.music_note
+                          : CupertinoIcons.speaker_slash_fill,
+                      _music,
+                      () {
+                        _audioEngine.extraLightImpact();
+                        final val = !_music;
+                        setState(() => _music = val);
+                        _storageService.setMusicEnabled(val);
+                        if (val) {
+                          _audioEngine.startBgm();
+                        } else {
+                          _audioEngine.stopBgm();
+                        }
+                      },
+                      primaryColor,
+                      isDark,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _buildToggleButton(
+                      "Sounds",
+                      _sfx
+                          ? CupertinoIcons.volume_up
+                          : CupertinoIcons.volume_off,
+                      _sfx,
+                      () {
+                        _audioEngine.extraLightImpact();
+                        final val = !_sfx;
+                        setState(() => _sfx = val);
+                        _storageService.setSfxEnabled(val);
+                        if (val) _audioEngine.playCorrectSfx();
+                      },
+                      primaryColor,
+                      isDark,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _buildToggleButton(
+                      "Haptics",
+                      _haptics
+                          ? CupertinoIcons.device_phone_portrait
+                          : CupertinoIcons.device_phone_portrait,
+                      _haptics,
+                      () {
+                        _audioEngine.extraLightImpact();
+                        final val = !_haptics;
+                        setState(() => _haptics = val);
+                        _storageService.setHapticsEnabled(val);
+                        if (val) _audioEngine.mediumImpact();
+                      },
+                      primaryColor,
+                      isDark,
+                    ),
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 18),
+
+              // Quick Nav Action Buttons
+              Row(
+                children: [
+                  Expanded(
+                    child: BouncyGameButton(
+                      onTap: () {
+                        Navigator.of(context).pop();
+                        Navigator.of(context).push(
+                          CupertinoPageRoute(
+                            builder:
+                                (_) =>
+                                    const OnboardingScreen(isRevisiting: true),
+                          ),
+                        );
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        decoration: BoxDecoration(
+                          color:
+                              isDark
+                                  ? const Color(0xFF261F47)
+                                  : Colors.grey.shade100,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: isDark ? Colors.white24 : Colors.black12,
+                          ),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  CupertinoIcons.question_circle_fill,
+                                  size: 18,
+                                  color: textColor,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  "HOW TO PLAY",
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w900,
+                                    color: textColor,
+                                    letterSpacing: 0.8,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: BouncyGameButton(
-                    onTap: () {
-                      Navigator.of(context).pop();
-                      Navigator.of(context).push(
-                        CupertinoPageRoute(
-                          builder: (_) => const SettingsScreen(),
-                        ),
-                      );
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFFFFEA00), Color(0xFFFF9100)],
-                        ),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: Colors.white, width: 2),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Color(0xFF8E4800),
-                            offset: Offset(0, 3),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: BouncyGameButton(
+                      onTap: () {
+                        Navigator.of(context).pop();
+                        Navigator.of(context).push(
+                          CupertinoPageRoute(
+                            builder: (_) => const SettingsScreen(),
                           ),
-                        ],
-                      ),
-                      child: const Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            CupertinoIcons.slider_horizontal_3,
-                            size: 18,
-                            color: Colors.black,
+                        );
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFFFFEA00), Color(0xFFFF9100)],
                           ),
-                          SizedBox(width: 6),
-                          Text(
-                            "ALL SETTINGS",
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w900,
-                              color: Colors.black,
-                              letterSpacing: 0.8,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: Colors.white, width: 2),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0xFF8E4800),
+                              offset: Offset(0, 3),
+                            ),
+                          ],
+                        ),
+                        child: const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 8),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  CupertinoIcons.slider_horizontal_3,
+                                  size: 18,
+                                  color: Colors.black,
+                                ),
+                                SizedBox(width: 6),
+                                Text(
+                                  "ALL SETTINGS",
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w900,
+                                    color: Colors.black,
+                                    letterSpacing: 0.8,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-          ],
+                ],
+              ),
+              const SizedBox(height: 6),
+            ],
+          ),
         ),
       ),
     );

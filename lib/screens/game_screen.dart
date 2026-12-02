@@ -1073,13 +1073,18 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                       children: [
                         Icon(CupertinoIcons.group, color: teamColor, size: 22),
                         const SizedBox(width: 10),
-                        Text(
-                          "${teamState!.currentTeamName.toUpperCase()} PLAYS  •  ROUND ${teamState.currentRound}/${teamState.maxRounds}",
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w900,
-                            fontSize: 16,
-                            color: Colors.white,
-                            letterSpacing: 1.5,
+                        Flexible(
+                          child: Text(
+                            "${teamState!.currentTeamName.toUpperCase()} PLAYS  •  ROUND ${teamState.currentRound}/${teamState.maxRounds}",
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w900,
+                              fontSize: 16,
+                              color: Colors.white,
+                              letterSpacing: 1.5,
+                            ),
                           ),
                         ),
                       ],
@@ -1379,24 +1384,27 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                                                 : Colors.amber.shade800)),
                               ),
                               const SizedBox(width: 6),
-                              Text(
-                                isFlat
-                                    ? "HELD FLAT • STARTING..."
-                                    : (_isTapControl
-                                        ? "TAP ANYWHERE TO START NOW"
-                                        : "HOLD FLAT ON FOREHEAD OR TAP TO START"),
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w900,
-                                  color:
-                                      isFlat
-                                          ? Colors.amberAccent
-                                          : (isTeamMode
-                                              ? teamColor
-                                              : (isDark
-                                                  ? Colors.amberAccent
-                                                  : Colors.amber.shade800)),
-                                  letterSpacing: 0.8,
+                              Flexible(
+                                child: Text(
+                                  isFlat
+                                      ? "HELD FLAT • STARTING..."
+                                      : (_isTapControl
+                                          ? "TAP ANYWHERE TO START NOW"
+                                          : "HOLD FLAT ON FOREHEAD OR TAP TO START"),
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w900,
+                                    color:
+                                        isFlat
+                                            ? Colors.amberAccent
+                                            : (isTeamMode
+                                                ? teamColor
+                                                : (isDark
+                                                    ? Colors.amberAccent
+                                                    : Colors.amber.shade800)),
+                                    letterSpacing: 0.8,
+                                  ),
                                 ),
                               ),
                             ],
@@ -1415,42 +1423,53 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
 
     // --- State 2: 3-2-1 Countdown Screen ---
     if (isCountdownRunning) {
-      return Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          if (isTeamMode) ...[
-            Text(
-              "${teamState!.currentTeamName.toUpperCase()} GET READY!",
-              style: TextStyle(
-                fontWeight: FontWeight.w900,
-                fontSize: 18,
-                color: teamColor,
-                letterSpacing: 2,
-                shadows: [
-                  Shadow(color: Colors.black.withAlpha(180), blurRadius: 8),
-                ],
+      return Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (isTeamMode) ...[
+                Text(
+                  "${teamState!.currentTeamName.toUpperCase()} GET READY!",
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w900,
+                    fontSize: 18,
+                    color: teamColor,
+                    letterSpacing: 2,
+                    shadows: [
+                      Shadow(color: Colors.black.withAlpha(180), blurRadius: 8),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
+              ],
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  getReadyCountdown.toString(),
+                  style: theme.textTheme.displayLarge?.copyWith(
+                    fontSize: 150,
+                    fontWeight: FontWeight.w900,
+                    color: Colors.amber,
+                  ),
+                ),
               ),
-            ),
-            const SizedBox(height: 10),
-          ],
-          Text(
-            getReadyCountdown.toString(),
-            style: theme.textTheme.displayLarge?.copyWith(
-              fontSize: 150,
-              fontWeight: FontWeight.w900,
-              color: Colors.amber,
-            ),
+              Text(
+                "GET READY TO GUESS!",
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 2,
+                  fontSize: 16,
+                  color: isDark ? Colors.white70 : const Color(0xFF332F4C),
+                ),
+              ),
+            ],
           ),
-          Text(
-            "GET READY TO GUESS!",
-            style: TextStyle(
-              fontWeight: FontWeight.w900,
-              letterSpacing: 2,
-              fontSize: 16,
-              color: isDark ? Colors.white70 : const Color(0xFF332F4C),
-            ),
-          ),
-        ],
+        ),
       );
     }
 

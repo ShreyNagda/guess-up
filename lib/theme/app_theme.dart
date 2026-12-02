@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 class AppTheme {
   // --- 1. VIBRANT COLOR PALETTE (Yellow & Black) ---
@@ -71,7 +70,7 @@ class AppTheme {
       letterSpacing: -1.5,
     ),
     displayMedium: TextStyle(
-      fontFamily: GoogleFonts.lilitaOne().fontFamily,
+      fontFamily: fontFamily,
       fontSize: 42,
       fontWeight: FontWeight.w800,
       letterSpacing: -0.5,

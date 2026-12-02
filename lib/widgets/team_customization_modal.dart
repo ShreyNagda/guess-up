@@ -17,7 +17,8 @@ class TeamCustomizationModal extends StatefulWidget {
     String cyanEmoji,
     String magentaName,
     String magentaEmoji,
-  ) onSave;
+  )
+  onSave;
 
   const TeamCustomizationModal({
     super.key,
@@ -39,24 +40,26 @@ class TeamCustomizationModal extends StatefulWidget {
       String cyanEmoji,
       String magentaName,
       String magentaEmoji,
-    ) onSave,
+    )
+    onSave,
   }) async {
     await showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (context) => Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.of(context).viewInsets.bottom,
-        ),
-        child: TeamCustomizationModal(
-          currentCyanName: currentCyanName,
-          currentCyanEmoji: currentCyanEmoji,
-          currentMagentaName: currentMagentaName,
-          currentMagentaEmoji: currentMagentaEmoji,
-          onSave: onSave,
-        ),
-      ),
+      builder:
+          (context) => Padding(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.of(context).viewInsets.bottom,
+            ),
+            child: TeamCustomizationModal(
+              currentCyanName: currentCyanName,
+              currentCyanEmoji: currentCyanEmoji,
+              currentMagentaName: currentMagentaName,
+              currentMagentaEmoji: currentMagentaEmoji,
+              onSave: onSave,
+            ),
+          ),
     );
   }
 
@@ -87,15 +90,19 @@ class _TeamCustomizationModalState extends State<TeamCustomizationModal> {
   void initState() {
     super.initState();
     _cyanNameController = TextEditingController(text: widget.currentCyanName);
-    _magentaNameController = TextEditingController(text: widget.currentMagentaName);
+    _magentaNameController = TextEditingController(
+      text: widget.currentMagentaName,
+    );
 
-    _selectedCyanEmoji = _poolOf8Emojis.contains(widget.currentCyanEmoji)
-        ? widget.currentCyanEmoji
-        : _poolOf8Emojis[0];
+    _selectedCyanEmoji =
+        _poolOf8Emojis.contains(widget.currentCyanEmoji)
+            ? widget.currentCyanEmoji
+            : _poolOf8Emojis[0];
 
-    _selectedMagentaEmoji = _poolOf8Emojis.contains(widget.currentMagentaEmoji)
-        ? widget.currentMagentaEmoji
-        : _poolOf8Emojis[1];
+    _selectedMagentaEmoji =
+        _poolOf8Emojis.contains(widget.currentMagentaEmoji)
+            ? widget.currentMagentaEmoji
+            : _poolOf8Emojis[1];
 
     if (_selectedCyanEmoji == _selectedMagentaEmoji) {
       _selectedMagentaEmoji = _poolOf8Emojis.firstWhere(
@@ -156,12 +163,14 @@ class _TeamCustomizationModalState extends State<TeamCustomizationModal> {
   }
 
   void _handleSave() {
-    final cyanName = _cyanNameController.text.trim().isEmpty
-        ? 'Team Cyan'
-        : _cyanNameController.text.trim();
-    final magentaName = _magentaNameController.text.trim().isEmpty
-        ? 'Team Magenta'
-        : _magentaNameController.text.trim();
+    final cyanName =
+        _cyanNameController.text.trim().isEmpty
+            ? 'Team Cyan'
+            : _cyanNameController.text.trim();
+    final magentaName =
+        _magentaNameController.text.trim().isEmpty
+            ? 'Team Magenta'
+            : _magentaNameController.text.trim();
 
     final storage = GameStorageService();
     storage.setTeamCyanName(cyanName);
@@ -199,118 +208,125 @@ class _TeamCustomizationModalState extends State<TeamCustomizationModal> {
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
       child: SafeArea(
         top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Modal Header
-            Row(
-              children: [
-                IconButton(
-                  onPressed: () {
-                    GameAudioEngine().lightImpact();
-                    Navigator.of(context).pop();
-                  },
-                  icon: const Icon(CupertinoIcons.xmark),
-                ),
-                Expanded(
-                  child: Text(
-                    'Customize Teams',
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Modal Header
+              Row(
+                children: [
+                  IconButton(
+                    onPressed: () {
+                      GameAudioEngine().lightImpact();
+                      Navigator.of(context).pop();
+                    },
+                    icon: const Icon(CupertinoIcons.xmark),
+                  ),
+                  Expanded(
+                    child: Text(
+                      'Customize Teams',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w900,
+                        color: isDark ? Colors.white : AppTheme.lightTextColor,
+                        fontFamily: AppTheme.fontFamily,
+                      ),
+                    ),
+                  ),
+                  // Global Quick Randomizer Button
+                  BouncyGameButton(
+                    onTap: _randomizeBothTeams,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppTheme.darkPrimaryColor.withAlpha(
+                          isDark ? 50 : 35,
+                        ),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: AppTheme.darkPrimaryColor,
+                          width: 1.5,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            '🎲 RANDOMIZE',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w900,
+                              color:
+                                  isDark
+                                      ? AppTheme.darkPrimaryColor
+                                      : const Color(0xFFB45309),
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+
+              // Team 1 (Cyan Team) Input Card
+              _buildTeamCard(
+                title: 'Team 1 (Cyan)',
+                color: AppTheme.teamAColor,
+                nameController: _cyanNameController,
+                selectedEmoji: _selectedCyanEmoji,
+                onRandomize: _randomizeCyanTeam,
+                isDark: isDark,
+              ),
+
+              const SizedBox(height: 16),
+
+              // Team 2 (Magenta Team) Input Card
+              _buildTeamCard(
+                title: 'Team 2 (Magenta)',
+                color: AppTheme.teamBColor,
+                nameController: _magentaNameController,
+                selectedEmoji: _selectedMagentaEmoji,
+                onRandomize: _randomizeMagentaTeam,
+                isDark: isDark,
+              ),
+
+              const SizedBox(height: 24),
+
+              // Save Button
+              BouncyGameButton(
+                onTap: _handleSave,
+                child: Container(
+                  height: 54,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: AppTheme.darkPrimaryColor,
+                    borderRadius: BorderRadius.circular(18),
+                    boxShadow: const [
+                      BoxShadow(color: Color(0xFFCCAC00), offset: Offset(0, 4)),
+                    ],
+                  ),
+                  child: const Text(
+                    'SAVE TEAMS',
                     style: TextStyle(
-                      fontSize: 20,
+                      fontSize: 16,
                       fontWeight: FontWeight.w900,
-                      color: isDark ? Colors.white : AppTheme.lightTextColor,
+                      color: Colors.black,
+                      letterSpacing: 0.5,
                       fontFamily: AppTheme.fontFamily,
                     ),
                   ),
                 ),
-                // Global Quick Randomizer Button
-                BouncyGameButton(
-                  onTap: _randomizeBothTeams,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppTheme.darkPrimaryColor.withAlpha(isDark ? 50 : 35),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: AppTheme.darkPrimaryColor,
-                        width: 1.5,
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          '🎲 RANDOMIZE',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w900,
-                            color: isDark ? AppTheme.darkPrimaryColor : const Color(0xFFB45309),
-                            letterSpacing: 0.5,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
-
-            // Team 1 (Cyan Team) Input Card
-            _buildTeamCard(
-              title: 'Team 1 (Cyan)',
-              color: AppTheme.teamAColor,
-              nameController: _cyanNameController,
-              selectedEmoji: _selectedCyanEmoji,
-              onRandomize: _randomizeCyanTeam,
-              isDark: isDark,
-            ),
-
-            const SizedBox(height: 16),
-
-            // Team 2 (Magenta Team) Input Card
-            _buildTeamCard(
-              title: 'Team 2 (Magenta)',
-              color: AppTheme.teamBColor,
-              nameController: _magentaNameController,
-              selectedEmoji: _selectedMagentaEmoji,
-              onRandomize: _randomizeMagentaTeam,
-              isDark: isDark,
-            ),
-
-            const SizedBox(height: 24),
-
-            // Save Button
-            BouncyGameButton(
-              onTap: _handleSave,
-              child: Container(
-                height: 54,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: AppTheme.darkPrimaryColor,
-                  borderRadius: BorderRadius.circular(18),
-                  boxShadow: const [
-                    BoxShadow(color: Color(0xFFCCAC00), offset: Offset(0, 4)),
-                  ],
-                ),
-                child: const Text(
-                  'SAVE TEAMS',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w900,
-                    color: Colors.black,
-                    letterSpacing: 0.5,
-                    fontFamily: AppTheme.fontFamily,
-                  ),
-                ),
               ),
-            ),
-            const SizedBox(height: 8),
-          ],
+              const SizedBox(height: 8),
+            ],
+          ),
         ),
       ),
     );
@@ -408,7 +424,8 @@ class _TeamCustomizationModalState extends State<TeamCustomizationModal> {
                 ),
               ),
               filled: true,
-              fillColor: isDark ? const Color(0xFF1E2538) : Colors.grey.shade100,
+              fillColor:
+                  isDark ? const Color(0xFF1E2538) : Colors.grey.shade100,
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: 16,
                 vertical: 14,

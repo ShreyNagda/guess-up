@@ -11,7 +11,6 @@ import 'package:guess_up/domain/models/deck.dart';
 import 'package:guess_up/models/team_match_state.dart';
 import 'package:guess_up/screens/game_screen.dart';
 import 'package:guess_up/screens/home_screen.dart';
-import 'package:guess_up/screens/settings_screen.dart';
 import 'package:guess_up/services/audio_service.dart';
 import 'package:guess_up/theme/app_theme.dart';
 import 'package:guess_up/widgets/ambient_background.dart';
@@ -151,13 +150,6 @@ class _TeamWinnerScreenState extends State<TeamWinnerScreen>
               teamMatchState: widget.teamState,
             ),
       ),
-    );
-  }
-
-  void _handleChangeSettings() {
-    GameAudioEngine().lightImpact();
-    Navigator.of(context).pushReplacement(
-      CupertinoPageRoute(builder: (_) => const SettingsScreen()),
     );
   }
 
@@ -684,71 +676,34 @@ class _TeamWinnerScreenState extends State<TeamWinnerScreen>
 
                     const SizedBox(height: 12),
 
-                    // Play Again (Rematch) Button
-                    SizedBox(
-                      width: double.infinity,
-                      height: 56,
-                      child: ElevatedButton.icon(
-                        onPressed: _handleRematch,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor:
-                              isDark ? Colors.amber : theme.colorScheme.primary,
-                          foregroundColor:
-                              isDark ? Colors.black : Colors.black87,
-                          elevation: 3,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(18),
-                          ),
-                        ),
-                        icon: const Icon(CupertinoIcons.repeat, size: 22),
-                        label: const FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            "PLAY AGAIN (REMATCH)",
-                            maxLines: 1,
-                            style: TextStyle(
-                              fontWeight: FontWeight.w900,
-                              fontSize: 16,
-                              letterSpacing: 0.8,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-
-                    const SizedBox(height: 12),
-
                     // Bottom Row: Settings & Home
                     Row(
                       children: [
                         Expanded(
-                          child: SizedBox(
-                            height: 50,
-                            child: OutlinedButton.icon(
-                              onPressed: _handleChangeSettings,
-                              style: OutlinedButton.styleFrom(
-                                side: BorderSide(
-                                  color: theme.dividerColor.withAlpha(100),
-                                  width: 1.8,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(16),
-                                ),
+                          child: ElevatedButton.icon(
+                            onPressed: _handleRematch,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor:
+                                  isDark
+                                      ? Colors.amber
+                                      : theme.colorScheme.primary,
+                              foregroundColor:
+                                  isDark ? Colors.black : Colors.black87,
+                              elevation: 3,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(18),
                               ),
-                              icon: const Icon(
-                                CupertinoIcons.slider_horizontal_3,
-                                size: 18,
-                              ),
-                              label: const FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(
-                                  "SETTINGS",
-                                  maxLines: 1,
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 13,
-                                    letterSpacing: 0.5,
-                                  ),
+                            ),
+                            icon: const Icon(CupertinoIcons.repeat, size: 22),
+                            label: const FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                "PLAY AGAIN",
+                                maxLines: 1,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 16,
+                                  letterSpacing: 0.8,
                                 ),
                               ),
                             ),

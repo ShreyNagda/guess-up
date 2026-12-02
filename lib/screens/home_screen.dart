@@ -863,7 +863,15 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
 
           // 3D Arcade Title Text Header
-          _buildArcadeTitleText(isDark),
+          Flexible(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8.0),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: _buildArcadeTitleText(isDark),
+              ),
+            ),
+          ),
 
           // Top Right Add Deck Icon Button (Demoted from top action row to small icon)
           BouncyGameButton(
@@ -981,8 +989,8 @@ class _HomeScreenState extends State<HomeScreen> {
     ];
 
     return Container(
-      height: 38,
-      padding: EdgeInsets.symmetric(horizontal: 16),
+      constraints: const BoxConstraints(minHeight: 38),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         spacing: 10,
@@ -1004,7 +1012,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 200),
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
+                    horizontal: 10,
                     vertical: 7,
                   ),
                   decoration: BoxDecoration(
@@ -1042,27 +1050,40 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                             ],
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (filter.$3 != null) ...[
-                        Text(filter.$3!, style: const TextStyle(fontSize: 13)),
-                        const SizedBox(width: 5),
-                      ],
-                      Text(
-                        filter.$2,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight:
-                              isSelected ? FontWeight.w900 : FontWeight.w700,
-                          color:
-                              isSelected
-                                  ? (isDark ? Colors.black : Colors.white)
-                                  : (isDark ? Colors.white70 : Colors.black87),
-                          letterSpacing: 0.3,
-                        ),
+                  child: Center(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (filter.$3 != null) ...[
+                            Text(
+                              filter.$3!,
+                              style: const TextStyle(fontSize: 13),
+                            ),
+                            const SizedBox(width: 5),
+                          ],
+                          Text(
+                            filter.$2,
+                            maxLines: 1,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight:
+                                  isSelected
+                                      ? FontWeight.w900
+                                      : FontWeight.w700,
+                              color:
+                                  isSelected
+                                      ? (isDark ? Colors.black : Colors.white)
+                                      : (isDark
+                                          ? Colors.white70
+                                          : Colors.black87),
+                              letterSpacing: 0.3,
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -1193,7 +1214,7 @@ class _HomeScreenState extends State<HomeScreen> {
       onTap: () => _selectDeck(deck),
       onLongPress: () => _showDeckDescriptionModal(deck),
       child: Container(
-        height: 156,
+        constraints: const BoxConstraints(minHeight: 156),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(24),
           gradient: deck.gradient.toFlutterGradient(),
@@ -1689,6 +1710,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final heroDeck = showHero ? filtered.first : null;
     final gridDecks = showHero ? filtered.sublist(1) : filtered;
 
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
     return RefreshIndicator(
       color: Colors.amberAccent,
       backgroundColor: isDark ? const Color(0xFF1E1938) : Colors.white,
@@ -1708,9 +1730,9 @@ class _HomeScreenState extends State<HomeScreen> {
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             sliver: SliverGrid(
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 2,
-                childAspectRatio: 0.88,
+                childAspectRatio: textScale > 1.1 ? 0.80 : 0.88,
                 crossAxisSpacing: 12,
                 mainAxisSpacing: 12,
               ),
@@ -1740,6 +1762,160 @@ class _HomeScreenState extends State<HomeScreen> {
             ? activeDeck.name.trim().toUpperCase()
             : "DECK";
 
+    final isCompactWidth = MediaQuery.sizeOf(context).width < 360;
+
+    final modeToggle = Container(
+      constraints: const BoxConstraints(minHeight: 42),
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF26262B) : const Color(0xFFEFEFEF),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: IntrinsicHeight(
+        child: Row(
+          children: [
+            Expanded(
+              child: BouncyGameButton(
+                onTap: () => _switchGameMode(false),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color:
+                        !_isTeamMode ? primaryGlowColor : Colors.transparent,
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  child: Center(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        "1 vs ALL",
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w900,
+                          color:
+                              !_isTeamMode
+                                  ? Colors.black
+                                  : (isDark
+                                      ? Colors.white60
+                                      : Colors.black54),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Expanded(
+              child: BouncyGameButton(
+                onTap: () => _switchGameMode(true),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: _isTeamMode ? Colors.amber : Colors.transparent,
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  child: Center(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        "TEAM",
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w900,
+                          color:
+                              _isTeamMode
+                                  ? Colors.black
+                                  : (isDark
+                                      ? Colors.white60
+                                      : Colors.black54),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    final timerDropdown = _buildDropdownPill<int>(
+      icon: CupertinoIcons.timer_fill,
+      value: _gameDuration,
+      label: "${_gameDuration}s",
+      items:
+          _timeOptions.map((sec) {
+            return DropdownMenuItem<int>(value: sec, child: Text("${sec}s"));
+          }).toList(),
+      onChanged: (newTime) {
+        if (newTime != null) {
+          _audioEngine.extraLightImpact();
+          setState(() => _gameDuration = newTime);
+          _storageService.setGameDuration(newTime);
+        }
+      },
+      isDark: isDark,
+    );
+
+    final roundDropdown =
+        _isTeamMode
+            ? _buildDropdownPill<int>(
+              icon: CupertinoIcons.flag_fill,
+              value: _teamRounds,
+              label: "$_teamRounds Rds",
+              items:
+                  _roundOptions.map((rounds) {
+                    return DropdownMenuItem<int>(
+                      value: rounds,
+                      child: Text("$rounds Rds"),
+                    );
+                  }).toList(),
+              onChanged: (newRounds) {
+                if (newRounds != null) {
+                  _audioEngine.extraLightImpact();
+                  setState(() => _teamRounds = newRounds);
+                  _storageService.setTeamRounds(newRounds);
+                }
+              },
+              isDark: isDark,
+            )
+            : null;
+
+    final shuffleButton = BouncyGameButton(
+      onTap: _handleShuffleDeck,
+      tooltipMessage: "Get Random Deck",
+      child: Container(
+        height: 42,
+        width: 44,
+        decoration: BoxDecoration(
+          color: isDark ? const Color(0xFF26262B) : const Color(0xFFEFEFEF),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: Colors.amberAccent.withAlpha(isDark ? 160 : 200),
+            width: 1.5,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.amberAccent.withAlpha(isDark ? 30 : 20),
+              blurRadius: 4,
+              offset: const Offset(0, 1),
+            ),
+          ],
+        ),
+        alignment: Alignment.center,
+        child: const Text("🎲", style: TextStyle(fontSize: 22)),
+      ),
+    );
+
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16),
       padding: const EdgeInsets.all(14),
@@ -1758,174 +1934,39 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Row 1: [Solo/Team Toggle] | [Time Dropdown] | [Round Dropdown if Team] | [Shuffle Icon 🎲]
-          Row(
-            children: [
-              // Solo vs Team Segment Switch
-              Expanded(
-                flex: _isTeamMode ? 4 : 4,
-                child: Container(
-                  height: 42,
-                  padding: const EdgeInsets.all(3),
-                  decoration: BoxDecoration(
-                    color:
-                        isDark
-                            ? const Color(0xFF26262B)
-                            : const Color(0xFFEFEFEF),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: BouncyGameButton(
-                          onTap: () => _switchGameMode(false),
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color:
-                                  !_isTeamMode
-                                      ? primaryGlowColor
-                                      : Colors.transparent,
-                              borderRadius: BorderRadius.circular(13),
-                            ),
-                            child: Center(
-                              child: Text(
-                                "1 vs ALL",
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w900,
-                                  color:
-                                      !_isTeamMode
-                                          ? Colors.black
-                                          : (isDark
-                                              ? Colors.white60
-                                              : Colors.black54),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      Expanded(
-                        child: BouncyGameButton(
-                          onTap: () => _switchGameMode(true),
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color:
-                                  _isTeamMode
-                                      ? Colors.amber
-                                      : Colors.transparent,
-                              borderRadius: BorderRadius.circular(13),
-                            ),
-                            child: Center(
-                              child: Text(
-                                "TEAM",
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w900,
-                                  color:
-                                      _isTeamMode
-                                          ? Colors.black
-                                          : (isDark
-                                              ? Colors.white60
-                                              : Colors.black54),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-
-              const SizedBox(width: 8),
-
-              // Timer Dropdown Pill
-              Expanded(
-                flex: _isTeamMode ? 3 : 4,
-                child: _buildDropdownPill<int>(
-                  icon: CupertinoIcons.timer_fill,
-                  value: _gameDuration,
-                  label: "${_gameDuration}s",
-                  items:
-                      _timeOptions.map((sec) {
-                        return DropdownMenuItem<int>(
-                          value: sec,
-                          child: Text("${sec}s"),
-                        );
-                      }).toList(),
-                  onChanged: (newTime) {
-                    if (newTime != null) {
-                      _audioEngine.extraLightImpact();
-                      setState(() => _gameDuration = newTime);
-                      _storageService.setGameDuration(newTime);
-                    }
-                  },
-                  isDark: isDark,
-                ),
-              ),
-
-              // Round Dropdown Pill (Team Mode Only)
-              if (_isTeamMode) ...[
+          // Row 1: Wraps onto 2 rows on <360dp phones; single row on >=360dp
+          if (isCompactWidth) ...[
+            Row(
+              children: [
+                Expanded(child: modeToggle),
                 const SizedBox(width: 8),
-                Expanded(
-                  flex: 3,
-                  child: _buildDropdownPill<int>(
-                    icon: CupertinoIcons.flag_fill,
-                    value: _teamRounds,
-                    label: "$_teamRounds Rds",
-                    items:
-                        _roundOptions.map((rounds) {
-                          return DropdownMenuItem<int>(
-                            value: rounds,
-                            child: Text("$rounds Rds"),
-                          );
-                        }).toList(),
-                    onChanged: (newRounds) {
-                      if (newRounds != null) {
-                        _audioEngine.extraLightImpact();
-                        setState(() => _teamRounds = newRounds);
-                        _storageService.setTeamRounds(newRounds);
-                      }
-                    },
-                    isDark: isDark,
-                  ),
-                ),
+                shuffleButton,
               ],
-              const SizedBox(width: 8),
-
-              // Shuffle Icon Button (🎲)
-              BouncyGameButton(
-                onTap: _handleShuffleDeck,
-                tooltipMessage: "Get Random Deck",
-                child: Container(
-                  height: 42,
-                  width: 44,
-                  decoration: BoxDecoration(
-                    color:
-                        isDark
-                            ? const Color(0xFF26262B)
-                            : const Color(0xFFEFEFEF),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: Colors.amberAccent.withAlpha(isDark ? 160 : 200),
-                      width: 1.5,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.amberAccent.withAlpha(isDark ? 30 : 20),
-                        blurRadius: 4,
-                        offset: const Offset(0, 1),
-                      ),
-                    ],
-                  ),
-                  alignment: Alignment.center,
-                  child: const Text("🎲", style: TextStyle(fontSize: 22)),
-                ),
-              ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(child: timerDropdown),
+                if (roundDropdown != null) ...[
+                  const SizedBox(width: 8),
+                  Expanded(child: roundDropdown),
+                ],
+              ],
+            ),
+          ] else
+            Row(
+              children: [
+                Expanded(flex: 4, child: modeToggle),
+                const SizedBox(width: 8),
+                Expanded(flex: _isTeamMode ? 3 : 4, child: timerDropdown),
+                if (roundDropdown != null) ...[
+                  const SizedBox(width: 8),
+                  Expanded(flex: 3, child: roundDropdown),
+                ],
+                const SizedBox(width: 8),
+                shuffleButton,
+              ],
+            ),
           if (_isTeamMode) ...[
             const SizedBox(height: 10),
             GestureDetector(
@@ -2084,8 +2125,8 @@ class _HomeScreenState extends State<HomeScreen> {
     final textColor = isDark ? Colors.white : Colors.black;
 
     return Container(
-      height: 42,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      constraints: const BoxConstraints(minHeight: 42),
+      padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(
         color: hudSurface,
         borderRadius: BorderRadius.circular(16),
