@@ -12,6 +12,7 @@ import 'package:guess_up/models/team_match_state.dart';
 import 'package:guess_up/screens/create_custom_deck_screen.dart';
 import 'package:guess_up/screens/game_screen.dart';
 import 'package:guess_up/screens/onboarding_screen.dart';
+import 'package:guess_up/screens/settings_screen.dart';
 import 'package:guess_up/services/app_update_service.dart';
 import 'package:guess_up/services/audio_service.dart';
 import 'package:guess_up/services/deck_randomizer.dart';
@@ -21,7 +22,6 @@ import 'package:guess_up/widgets/ambient_background.dart';
 import 'package:guess_up/widgets/app_update_dialog.dart';
 import 'package:guess_up/widgets/custom_page_route.dart';
 import 'package:guess_up/widgets/bouncy_game_button.dart';
-import 'package:guess_up/widgets/quick_settings_modal.dart';
 import 'package:guess_up/widgets/team_customization_modal.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
@@ -55,18 +55,7 @@ class _HomeScreenState extends State<HomeScreen> {
   late int _teamRounds;
 
   final List<int> _timeOptions = [30, 60, 90, 120];
-  final List<int> _roundOptions = [1, 2, 3, 4, 5];
-
-  bool _isLightGradient(Deck deck) {
-    if (deck.gradient.colors.isEmpty) return false;
-    double totalLum = 0;
-    for (final c in deck.gradient.colors) {
-      totalLum += Color(c).computeLuminance();
-    }
-    final avgLum = totalLum / deck.gradient.colors.length;
-    final firstLum = Color(deck.gradient.colors.first).computeLuminance();
-    return avgLum > 0.45 || firstLum > 0.6;
-  }
+  final List<int> _roundOptions = [3, 5, 7];
 
   List<Deck> get _filteredDecks {
     List<Deck> list = List<Deck>.from(_decks);
@@ -220,7 +209,7 @@ class _HomeScreenState extends State<HomeScreen> {
         name: "Party Charades",
         description: "Party Game",
         icon: "👑",
-        gradient: DeckGradient(colors: [0xFFFF6B6B, 0xFF4ECDC4]),
+        color: const Color(0xFFD84315),
         isAvailable: true,
         isTrending: false,
         sortOrder: 0,
@@ -832,8 +821,19 @@ class _HomeScreenState extends State<HomeScreen> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           BouncyGameButton(
-            onTap: () => QuickSettingsModal.show(context),
-            tooltipMessage: "Quick Settings",
+            onTap: () async {
+              _audioEngine.lightImpact();
+              await Navigator.of(
+                context,
+              ).push(CustomPageRoute(builder: (_) => const SettingsScreen()));
+              if (mounted) {
+                setState(() {
+                  _gameDuration = _storageService.gameDuration;
+                  _teamRounds = _storageService.teamRounds;
+                });
+              }
+            },
+            tooltipMessage: "Settings",
             child: Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
@@ -978,13 +978,17 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildFilterBar(bool isDark) {
     final filters = [
       (DeckSortFilter.all, "All", null),
-      (DeckSortFilter.trending, "Trending", "🔥"),
+      (
+        DeckSortFilter.trending,
+        "Trending",
+        Icons.local_fire_department_rounded,
+      ),
       (
         DeckSortFilter.favorites,
         _favoriteDeckIds.isEmpty
             ? "Favorites"
             : "Favorites (${_favoriteDeckIds.length})",
-        "❤️",
+        Icons.favorite_rounded,
       ),
     ];
 
@@ -1057,9 +1061,15 @@ class _HomeScreenState extends State<HomeScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           if (filter.$3 != null) ...[
-                            Text(
+                            Icon(
                               filter.$3!,
-                              style: const TextStyle(fontSize: 13),
+                              size: 14,
+                              color:
+                                  isSelected
+                                      ? (isDark ? Colors.black : Colors.white)
+                                      : (isDark
+                                          ? Colors.white70
+                                          : Colors.black87),
                             ),
                             const SizedBox(width: 5),
                           ],
@@ -1091,124 +1101,17 @@ class _HomeScreenState extends State<HomeScreen> {
           }),
         ],
       ),
-      // child: ListView.separated(
-      //   padding: const EdgeInsets.symmetric(horizontal: 16),
-      //   scrollDirection: Axis.horizontal,
-      //   physics: const BouncingScrollPhysics(),
-      //   itemCount: filters.length,
-      //   separatorBuilder: (ctx, idx) => const SizedBox(width: 8),
-      //   itemBuilder: (context, index) {
-      //     final item = filters[index];
-      //     final isSelected = _activeFilter == item.$1;
-      //     final primaryColor =
-      //         isDark ? AppTheme.darkPrimaryColor : AppTheme.lightPrimaryColor;
-
-      //     return GestureDetector(
-      //       onTap: () {
-      //         _audioEngine.lightImpact();
-      //         HapticFeedback.selectionClick();
-      //         setState(() {
-      //           _activeFilter = item.$1;
-      //         });
-      //       },
-      //       child: AnimatedContainer(
-      //         duration: const Duration(milliseconds: 200),
-      //         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-      //         decoration: BoxDecoration(
-      //           color:
-      //               isSelected
-      //                   ? (isDark ? Colors.amberAccent : primaryColor)
-      //                   : (isDark ? const Color(0xFF1E1938) : Colors.white),
-      //           borderRadius: BorderRadius.circular(16),
-      //           border: Border.all(
-      //             color:
-      //                 isSelected
-      //                     ? (isDark ? Colors.amberAccent : primaryColor)
-      //                     : (isDark
-      //                         ? Colors.white.withAlpha(30)
-      //                         : Colors.black12),
-      //             width: 1.5,
-      //           ),
-      //           boxShadow:
-      //               isSelected
-      //                   ? [
-      //                     BoxShadow(
-      //                       color: (isDark ? Colors.amberAccent : primaryColor)
-      //                           .withAlpha(90),
-      //                       blurRadius: 8,
-      //                       offset: const Offset(0, 2),
-      //                     ),
-      //                   ]
-      //                   : [
-      //                     BoxShadow(
-      //                       color: Colors.black.withAlpha(isDark ? 30 : 10),
-      //                       blurRadius: 4,
-      //                       offset: const Offset(0, 1),
-      //                     ),
-      //                   ],
-      //         ),
-      //         child: Row(
-      //           mainAxisSize: MainAxisSize.min,
-      //           children: [
-      //             if (item.$3 != null) ...[
-      //               Text(item.$3!, style: const TextStyle(fontSize: 13)),
-      //               const SizedBox(width: 5),
-      //             ],
-      //             Text(
-      //               item.$2,
-      //               style: TextStyle(
-      //                 fontSize: 12,
-      //                 fontWeight:
-      //                     isSelected ? FontWeight.w900 : FontWeight.w700,
-      //                 color:
-      //                     isSelected
-      //                         ? (isDark ? Colors.black : Colors.white)
-      //                         : (isDark ? Colors.white70 : Colors.black87),
-      //                 letterSpacing: 0.3,
-      //               ),
-      //             ),
-      //           ],
-      //         ),
-      //       ),
-      //     );
-      //   },
-      // ),
     );
   }
 
   Widget _buildHeroTrendingDeckCard(Deck deck, bool isDark) {
     final isSelected = _selectedDeckIds.contains(deck.id);
     final isFav = _favoriteDeckIds.contains(deck.id);
-    final isLight = _isLightGradient(deck);
 
-    final titleColor = isLight ? const Color(0xFF1E1430) : Colors.white;
-    final titleShadow =
-        isLight
-            ? const [
-              Shadow(color: Colors.white, blurRadius: 4, offset: Offset(0, 1)),
-            ]
-            : const [
-              Shadow(
-                color: Colors.black87,
-                blurRadius: 6,
-                offset: Offset(0, 2),
-              ),
-            ];
-
-    final descColor =
-        isLight
-            ? const Color(0xFF2E2442).withAlpha(230)
-            : Colors.white.withAlpha(220);
-
-    final badgeBg =
-        isLight
-            ? const Color(0xFF1E1430).withAlpha(230)
-            : Colors.black.withAlpha(180);
-
-    final iconBoxBg =
-        isLight ? Colors.white.withAlpha(200) : Colors.black.withAlpha(45);
-    final iconBoxBorder =
-        isLight ? Colors.black.withAlpha(35) : Colors.white.withAlpha(70);
+    const titleColor = Colors.white;
+    const titleShadow = AppTheme.deckTextShadows;
+    final descColor = Colors.white.withValues(alpha: 0.92);
+    final badgeBg = Colors.black.withAlpha(180);
 
     return BouncyGameButton(
       onTap: () => _selectDeck(deck),
@@ -1216,18 +1119,12 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Container(
         constraints: const BoxConstraints(minHeight: 156),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(24),
-          gradient: deck.gradient.toFlutterGradient(),
-          border:
-              isSelected
-                  ? Border.all(color: Colors.amberAccent, width: 3.5)
-                  : Border.all(
-                    color:
-                        isLight
-                            ? Colors.black.withAlpha(40)
-                            : Colors.white.withAlpha(120),
-                    width: 2.0,
-                  ),
+          borderRadius: BorderRadius.circular(AppTheme.deckCardBorderRadius),
+          gradient: deck.tonedGradient,
+          border: AppTheme.deckCardBorder(
+            context: context,
+            isSelected: isSelected,
+          ),
           boxShadow: [
             BoxShadow(
               color: isDark ? const Color(0xFF0C091A) : Colors.black45,
@@ -1243,25 +1140,16 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(21),
+          borderRadius: BorderRadius.circular(
+            AppTheme.deckCardBorderRadius - 1,
+          ),
           child: Stack(
             children: [
-              // Gloss Strip
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                height: 40,
-                child: Container(
+              // Standardized Gradient Overlay
+              Positioned.fill(
+                child: DecoratedBox(
                   decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [
-                        Colors.white.withAlpha(isLight ? 80 : 60),
-                        Colors.white.withAlpha(0),
-                      ],
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                    ),
+                    gradient: AppTheme.deckOverlayGradient,
                   ),
                 ),
               ),
@@ -1293,7 +1181,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           ],
                         ),
                         child: const Icon(
-                          CupertinoIcons.checkmark_circle_fill,
+                          CupertinoIcons.check_mark,
                           size: 14,
                           color: Colors.amberAccent,
                         ),
@@ -1321,7 +1209,11 @@ class _HomeScreenState extends State<HomeScreen> {
                       child: const Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text("🔥", style: TextStyle(fontSize: 12)),
+                          Icon(
+                            Icons.local_fire_department_rounded,
+                            size: 13,
+                            color: Colors.amberAccent,
+                          ),
                           SizedBox(width: 4),
                           Text(
                             "TRENDING NOW",
@@ -1376,22 +1268,22 @@ class _HomeScreenState extends State<HomeScreen> {
                     Container(
                       width: 76,
                       height: 76,
-                      decoration: BoxDecoration(
-                        color: iconBoxBg,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: iconBoxBorder, width: 2),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Colors.black26,
-                            blurRadius: 8,
-                            offset: Offset(0, 3),
-                          ),
-                        ],
-                      ),
+                      // decoration: BoxDecoration(
+                      //   color: iconBoxBg,
+                      //   shape: BoxShape.circle,
+                      //   border: Border.all(color: iconBoxBorder, width: 2),
+                      //   boxShadow: const [
+                      //     BoxShadow(
+                      //       color: Colors.black26,
+                      //       blurRadius: 8,
+                      //       offset: Offset(0, 3),
+                      //     ),
+                      //   ],
+                      // ),
                       alignment: Alignment.center,
                       child: Text(
                         deck.icon.isNotEmpty ? deck.icon : "🎴",
-                        style: const TextStyle(fontSize: 42),
+                        style: const TextStyle(fontSize: 50),
                       ),
                     ),
                     const SizedBox(width: 16),
@@ -1425,6 +1317,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 fontWeight: FontWeight.w600,
                                 color: descColor,
                                 height: 1.2,
+                                shadows: titleShadow,
                               ),
                             ),
                           ],
@@ -1445,44 +1338,21 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildDeckCard(Deck deck, bool isDark) {
     final isSelected = _selectedDeckIds.contains(deck.id);
     final isFav = _favoriteDeckIds.contains(deck.id);
-    final isLight = _isLightGradient(deck);
 
-    final titleColor = isLight ? const Color(0xFF1E1430) : Colors.white;
-    final titleShadow =
-        isLight
-            ? const [
-              Shadow(color: Colors.white, blurRadius: 4, offset: Offset(0, 1)),
-            ]
-            : const [
-              Shadow(
-                color: Colors.black87,
-                blurRadius: 6,
-                offset: Offset(0, 2),
-              ),
-            ];
-
-    // final wordChipBg =
-    //     isLight
-    //         ? const Color(0xFF1E1430).withAlpha(220)
-    //         : Colors.black.withAlpha(110);
+    const titleColor = Colors.white;
+    const titleShadow = AppTheme.deckTextShadows;
 
     return BouncyGameButton(
       onTap: () => _selectDeck(deck),
       onLongPress: () => _showDeckDescriptionModal(deck),
       child: Container(
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(24),
-          gradient: deck.gradient.toFlutterGradient(),
-          border:
-              isSelected
-                  ? Border.all(color: Colors.amberAccent, width: 3.5)
-                  : Border.all(
-                    color:
-                        isLight
-                            ? Colors.black.withAlpha(35)
-                            : Colors.white.withAlpha(90),
-                    width: 2.0,
-                  ),
+          borderRadius: BorderRadius.circular(AppTheme.deckCardBorderRadius),
+          gradient: deck.tonedGradient,
+          border: AppTheme.deckCardBorder(
+            context: context,
+            isSelected: isSelected,
+          ),
           boxShadow: [
             // 3D Dark Bottom Bevel Offset (Supercell Style)
             BoxShadow(
@@ -1492,32 +1362,23 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             if (isSelected)
               BoxShadow(
-                color: Colors.amberAccent.withAlpha(160),
+                color: Colors.white.withAlpha(160),
                 blurRadius: 18,
                 spreadRadius: 1,
               ),
           ],
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(21),
+          borderRadius: BorderRadius.circular(
+            AppTheme.deckCardBorderRadius - 1,
+          ),
           child: Stack(
             children: [
-              // Top High-Gloss Highlight Reflection Strip
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                height: 36,
-                child: Container(
+              // Standardized Gradient Overlay
+              Positioned.fill(
+                child: DecoratedBox(
                   decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [
-                        Colors.white.withAlpha(isLight ? 75 : 55),
-                        Colors.white.withAlpha(0),
-                      ],
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                    ),
+                    gradient: AppTheme.deckOverlayGradient,
                   ),
                 ),
               ),
@@ -1544,7 +1405,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       ],
                     ),
                     child: const Icon(
-                      CupertinoIcons.checkmark_circle_fill,
+                      CupertinoIcons.check_mark,
                       size: 14,
                       color: Colors.amberAccent,
                     ),
@@ -1558,15 +1419,13 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: GestureDetector(
                   onTap: () => _toggleFavorite(deck),
                   child: Container(
-                    padding: const EdgeInsets.all(6),
+                    padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
                       color: Colors.black.withAlpha(130),
                       shape: BoxShape.circle,
                       border: Border.all(
                         color:
-                            isFav
-                                ? const Color(0xFFFF4081)
-                                : Colors.white.withAlpha(90),
+                            isFav ? Colors.white : Colors.white.withAlpha(90),
                         width: 1.2,
                       ),
                     ),
@@ -1588,7 +1447,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     children: [
                       Text(
                         deck.icon.isNotEmpty ? deck.icon : "🎴",
-                        style: const TextStyle(fontSize: 38),
+                        style: const TextStyle(fontSize: 50),
                       ),
                       const SizedBox(height: 6),
                       Text(
@@ -1670,7 +1529,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Text("🎴", style: TextStyle(fontSize: 40)),
+                    Icon(
+                      Icons.style_rounded,
+                      size: 44,
+                      color: isDark ? Colors.white38 : Colors.black38,
+                    ),
                     const SizedBox(height: 8),
                     Text(
                       "No decks found",
@@ -1769,7 +1632,7 @@ class _HomeScreenState extends State<HomeScreen> {
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF26262B) : const Color(0xFFEFEFEF),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(50),
       ),
       child: IntrinsicHeight(
         child: Row(
@@ -1783,9 +1646,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     vertical: 6,
                   ),
                   decoration: BoxDecoration(
-                    color:
-                        !_isTeamMode ? primaryGlowColor : Colors.transparent,
-                    borderRadius: BorderRadius.circular(13),
+                    color: !_isTeamMode ? primaryGlowColor : Colors.transparent,
+                    borderRadius: BorderRadius.circular(50),
                   ),
                   child: Center(
                     child: FittedBox(
@@ -1799,9 +1661,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           color:
                               !_isTeamMode
                                   ? Colors.black
-                                  : (isDark
-                                      ? Colors.white60
-                                      : Colors.black54),
+                                  : (isDark ? Colors.white60 : Colors.black54),
                         ),
                       ),
                     ),
@@ -1819,7 +1679,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   decoration: BoxDecoration(
                     color: _isTeamMode ? Colors.amber : Colors.transparent,
-                    borderRadius: BorderRadius.circular(13),
+                    borderRadius: BorderRadius.circular(50),
                   ),
                   child: Center(
                     child: FittedBox(
@@ -1833,9 +1693,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           color:
                               _isTeamMode
                                   ? Colors.black
-                                  : (isDark
-                                      ? Colors.white60
-                                      : Colors.black54),
+                                  : (isDark ? Colors.white60 : Colors.black54),
                         ),
                       ),
                     ),
@@ -1848,57 +1706,15 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
 
-    final timerDropdown = _buildDropdownPill<int>(
-      icon: CupertinoIcons.timer_fill,
-      value: _gameDuration,
-      label: "${_gameDuration}s",
-      items:
-          _timeOptions.map((sec) {
-            return DropdownMenuItem<int>(value: sec, child: Text("${sec}s"));
-          }).toList(),
-      onChanged: (newTime) {
-        if (newTime != null) {
-          _audioEngine.extraLightImpact();
-          setState(() => _gameDuration = newTime);
-          _storageService.setGameDuration(newTime);
-        }
-      },
-      isDark: isDark,
-    );
-
-    final roundDropdown =
-        _isTeamMode
-            ? _buildDropdownPill<int>(
-              icon: CupertinoIcons.flag_fill,
-              value: _teamRounds,
-              label: "$_teamRounds Rds",
-              items:
-                  _roundOptions.map((rounds) {
-                    return DropdownMenuItem<int>(
-                      value: rounds,
-                      child: Text("$rounds Rds"),
-                    );
-                  }).toList(),
-              onChanged: (newRounds) {
-                if (newRounds != null) {
-                  _audioEngine.extraLightImpact();
-                  setState(() => _teamRounds = newRounds);
-                  _storageService.setTeamRounds(newRounds);
-                }
-              },
-              isDark: isDark,
-            )
-            : null;
-
     final shuffleButton = BouncyGameButton(
       onTap: _handleShuffleDeck,
       tooltipMessage: "Get Random Deck",
       child: Container(
-        height: 42,
-        width: 44,
+        width: 40,
+        height: 40,
         decoration: BoxDecoration(
           color: isDark ? const Color(0xFF26262B) : const Color(0xFFEFEFEF),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(50),
           border: Border.all(
             color: Colors.amberAccent.withAlpha(isDark ? 160 : 200),
             width: 1.5,
@@ -1912,13 +1728,17 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
         alignment: Alignment.center,
-        child: const Text("🎲", style: TextStyle(fontSize: 22)),
+        child: Icon(
+          CupertinoIcons.shuffle,
+          size: 18,
+          color: isDark ? Colors.amberAccent : Colors.black87,
+        ),
       ),
     );
 
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16),
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: hudSurface,
         borderRadius: BorderRadius.circular(26),
@@ -1944,13 +1764,8 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
             const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(child: timerDropdown),
-                if (roundDropdown != null) ...[
-                  const SizedBox(width: 8),
-                  Expanded(child: roundDropdown),
-                ],
+            Row(children: [
+
               ],
             ),
           ] else
@@ -1958,11 +1773,6 @@ class _HomeScreenState extends State<HomeScreen> {
               children: [
                 Expanded(flex: 4, child: modeToggle),
                 const SizedBox(width: 8),
-                Expanded(flex: _isTeamMode ? 3 : 4, child: timerDropdown),
-                if (roundDropdown != null) ...[
-                  const SizedBox(width: 8),
-                  Expanded(flex: 3, child: roundDropdown),
-                ],
                 const SizedBox(width: 8),
                 shuffleButton,
               ],
@@ -1981,7 +1791,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       isDark
                           ? const Color(0xFF261F47)
                           : Colors.amber.withAlpha(30),
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(50),
                   border: Border.all(
                     color: Colors.amber.withAlpha(120),
                     width: 1.5,
@@ -1992,44 +1802,44 @@ class _HomeScreenState extends State<HomeScreen> {
                     Expanded(
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Flexible(
-                          child: Text(
-                            '${_storageService.teamCyanEmoji} ${_storageService.teamCyanName}',
-                            style: TextStyle(
-                              color: AppTheme.teamAColor,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 13,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        const Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 6),
-                          child: Text(
-                            'vs',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: Colors.grey,
-                              fontWeight: FontWeight.bold,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              '${_storageService.teamCyanEmoji} ${_storageService.teamCyanName}',
+                              style: TextStyle(
+                                color: AppTheme.teamAColor,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 13,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
-                        ),
-                        Flexible(
-                          child: Text(
-                            '${_storageService.teamMagentaEmoji} ${_storageService.teamMagentaName}',
-                            style: TextStyle(
-                              color: AppTheme.teamBColor,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 13,
+                          const Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 6),
+                            child: Text(
+                              'vs',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: Colors.grey,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
                           ),
-                        ),
-                      ],
-                    ),
+                          Flexible(
+                            child: Text(
+                              '${_storageService.teamMagentaEmoji} ${_storageService.teamMagentaName}',
+                              style: TextStyle(
+                                color: AppTheme.teamBColor,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 13,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                     const SizedBox(width: 5),
                     BouncyGameButton(
@@ -2060,7 +1870,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                 ),
-                borderRadius: BorderRadius.circular(22),
+                borderRadius: BorderRadius.circular(50),
                 border: Border.all(color: Colors.white, width: 2.5),
                 boxShadow: const [
                   // Solid 3D Dark Bottom Push Bevel
@@ -2106,61 +1916,6 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  // --- Dropdown Pill Widget ---
-  Widget _buildDropdownPill<T>({
-    required IconData icon,
-    required T value,
-    required String label,
-    required List<DropdownMenuItem<T>> items,
-    required ValueChanged<T?> onChanged,
-    required bool isDark,
-  }) {
-    final hudSurface = isDark ? const Color(0xFF1E1E1E) : Colors.white;
-    final borderColor =
-        isDark ? Colors.white.withAlpha(25) : Colors.black.withAlpha(20);
-    final textColor = isDark ? Colors.white : Colors.black;
-
-    return Container(
-      constraints: const BoxConstraints(minHeight: 42),
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-      decoration: BoxDecoration(
-        color: hudSurface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: borderColor),
-        boxShadow:
-            isDark
-                ? []
-                : [
-                  BoxShadow(
-                    color: Colors.black.withAlpha(10),
-                    blurRadius: 6,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-      ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<T>(
-          value: value,
-          icon: Icon(
-            CupertinoIcons.chevron_down,
-            color: textColor.withAlpha(220),
-            size: 16,
-          ),
-          dropdownColor: isDark ? const Color(0xFF242424) : Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          isExpanded: true,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w900,
-            color: textColor,
-          ),
-          items: items,
-          onChanged: onChanged,
-        ),
       ),
     );
   }

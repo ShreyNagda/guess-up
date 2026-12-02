@@ -64,7 +64,7 @@ export default function AdminPage() {
             </div>
             <div>
               <span className="text-sm font-bold text-zinc-900 tracking-tight">
-                Bujho Admin
+                Bujho
               </span>
               <span className="hidden sm:inline text-xs text-zinc-500 ml-2 font-medium">
                 Deck Management
@@ -73,12 +73,6 @@ export default function AdminPage() {
           </div>
 
           <div className="flex items-center gap-3">
-            {currentUser.email && (
-              <div className="flex items-center gap-1.5 text-xs text-zinc-600 font-mono">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" />
-                <span>{currentUser.email}</span>
-              </div>
-            )}
             <button
               type="button"
               onClick={handleLogout}
@@ -92,7 +86,7 @@ export default function AdminPage() {
       </header>
 
       {/* Main Single-Deck Management Content */}
-      <main className="flex-1 p-4 sm:p-6 md:p-8 overflow-y-auto">
+      <main className="flex-1 p-2 md:p-8 overflow-y-auto">
         <DecksManager />
       </main>
     </div>

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 class AppTheme {
   // --- 1. VIBRANT COLOR PALETTE (Yellow & Black) ---
@@ -36,6 +37,34 @@ class AppTheme {
   static const Color darkModalColor = Color(0xFF141927);
   static const Color textBlackColor = Color(0xFF0F0C1C);
   static const Color darkCardBackground = Color(0xFF131826);
+
+  // Standardized Deck Card Styling
+  static const double deckCardBorderRadius = 20.0;
+  static final LinearGradient deckOverlayGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [
+      Colors.white.withValues(alpha: 0.18),
+      Colors.transparent,
+      Colors.black.withValues(alpha: 0.28),
+    ],
+    stops: const [0.0, 0.45, 1.0],
+  );
+  static const List<Shadow> deckTextShadows = [
+    Shadow(color: Colors.black54, offset: Offset(0, 1.5), blurRadius: 3),
+  ];
+
+  static Border deckCardBorder({
+    required BuildContext context,
+    bool isSelected = false,
+  }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    Color borderColor = isDark ? Colors.white : Colors.black54;
+    return Border.all(
+      color: isSelected ? borderColor : borderColor.withValues(alpha: 0.0),
+      width: isSelected ? 4 : 0.0,
+    );
+  }
 
   static Color teamAColor = Colors.cyan.shade200;
   static Color teamBColor = Colors.pink.shade200;
@@ -204,6 +233,7 @@ class AppTheme {
       textTheme: _buildTextTheme(ThemeMode.light),
       appBarTheme: AppBarTheme(
         backgroundColor: lightPrimaryColor,
+        systemOverlayStyle: SystemUiOverlayStyle.dark,
         elevation: 0,
         centerTitle: true,
         toolbarHeight: 80,
@@ -305,6 +335,7 @@ class AppTheme {
 
       appBarTheme: AppBarTheme(
         backgroundColor: darkSurfaceColor,
+        systemOverlayStyle: SystemUiOverlayStyle.light,
         elevation: 0,
         centerTitle: true,
         toolbarHeight: 80,

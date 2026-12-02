@@ -34,7 +34,7 @@
         "type": "linear",
         "begin": "topLeft",
         "end": "bottomRight",
-        "colors": ["#FFFFFF", "#F27DB6"],
+        "colors": ["#D81B60", "#D81B60"],
         "stops": null
       },
       "isAvailable": true,
@@ -274,7 +274,7 @@
         "type": "linear",
         "begin": "topLeft",
         "end": "bottomRight",
-        "colors": ["#ADFBFF", "#2F5F89"],
+        "colors": ["#1E4E8C", "#1E4E8C"],
         "stops": null
       },
       "isAvailable": true,
@@ -502,7 +502,7 @@
         "type": "linear",
         "begin": "topLeft",
         "end": "bottomRight",
-        "colors": ["#FF0844", "#FFB199"],
+        "colors": ["#D50032", "#D50032"],
         "stops": null
       },
       "isAvailable": true,
@@ -946,7 +946,7 @@
         "type": "linear",
         "begin": "topLeft",
         "end": "bottomRight",
-        "colors": ["#11998E", "#38EF7D"],
+        "colors": ["#0E8A7D", "#0E8A7D"],
         "stops": null
       },
       "isAvailable": true,
@@ -1422,7 +1422,7 @@
         "type": "linear",
         "begin": "topLeft",
         "end": "bottomRight",
-        "colors": ["#FF8C00", "#088000"],
+        "colors": ["#E65100", "#E65100"],
         "stops": null
       },
       "isAvailable": true,
@@ -1514,7 +1514,7 @@
         "type": "linear",
         "begin": "topLeft",
         "end": "bottomRight",
-        "colors": ["#B224EF", "#7579FF"],
+        "colors": ["#7B1FA2", "#7B1FA2"],
         "stops": null
       },
       "isAvailable": true,
@@ -1950,7 +1950,7 @@
         "type": "linear",
         "begin": "topLeft",
         "end": "bottomRight",
-        "colors": ["#00F2FE", "#0088FF"],
+        "colors": ["#0277BD", "#0277BD"],
         "stops": null
       },
       "isAvailable": true,
@@ -2180,7 +2180,7 @@
         "type": "linear",
         "begin": "topLeft",
         "end": "bottomRight",
-        "colors": ["#F12711", "#F5AF19"],
+        "colors": ["#C62828", "#C62828"],
         "stops": null
       },
       "isAvailable": true,

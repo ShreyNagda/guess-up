@@ -105,16 +105,17 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           darkTheme: AppTheme.darkTheme,
           builder: (context, child) {
             final isDark = Theme.of(context).brightness == Brightness.dark;
+            final overlayStyle = (isDark
+                    ? SystemUiOverlayStyle.light
+                    : SystemUiOverlayStyle.dark)
+                .copyWith(
+                  statusBarColor: Colors.transparent,
+                  systemNavigationBarColor: Colors.transparent,
+                );
+            SystemChrome.setSystemUIOverlayStyle(overlayStyle);
             final mediaQuery = MediaQuery.of(context);
             return AnnotatedRegion<SystemUiOverlayStyle>(
-              value: SystemUiOverlayStyle(
-                statusBarColor: Colors.transparent,
-                statusBarIconBrightness:
-                    isDark ? Brightness.light : Brightness.dark,
-                statusBarBrightness:
-                    isDark ? Brightness.dark : Brightness.light,
-                systemNavigationBarColor: Colors.transparent,
-              ),
+              value: overlayStyle,
               child: MediaQuery(
                 data: mediaQuery.copyWith(
                   textScaler: mediaQuery.textScaler.clamp(

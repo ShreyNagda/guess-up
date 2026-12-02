@@ -67,6 +67,12 @@ class DeckGradient {
     }
   }
 
+  factory DeckGradient.fromSingleColor(Color color) {
+    final baseArgb = color.toARGB32();
+    final tonedArgb = Deck.toneDownColor(color).toARGB32();
+    return DeckGradient(colors: [baseArgb, tonedArgb]);
+  }
+
   Gradient toFlutterGradient() {
     if (type == GradientType.radial) {
       return RadialGradient(
@@ -92,6 +98,7 @@ class Deck {
   final String name;
   final String description;
   final String icon;
+  final Color color;
   final DeckGradient gradient;
   final bool isAvailable;
   final bool isTrending;
@@ -103,9 +110,20 @@ class Deck {
 
   int get wordsCount => words.length;
 
+  /// Tones down a single base color to create a unified gradient end stop.
+  static Color toneDownColor(Color base, [double amount = 0.25]) {
+    return Color.lerp(base, Colors.black, amount)!;
+  }
+
+  LinearGradient get tonedGradient => LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [color, toneDownColor(color)],
+  );
+
   /// Backward-compatibility aliases
   String get title => name;
-  Color get primaryColor => Color(gradient.colors.first);
+  Color get primaryColor => color;
   Color get secondaryColor => Color(gradient.colors.last);
   Color get themeColor => primaryColor;
   Color get gradientEndColor => secondaryColor;
@@ -120,12 +138,13 @@ class Deck {
     return '#${hex.substring(2)}';
   }
 
-  const Deck({
+  Deck({
     required this.id,
     required this.name,
     required this.description,
     required this.icon,
-    required this.gradient,
+    Color? color,
+    DeckGradient? gradient,
     required this.isAvailable,
     required this.isTrending,
     required this.sortOrder,
@@ -133,13 +152,19 @@ class Deck {
     required this.version,
     this.updatedAt,
     this.lastSyncedAt,
-  });
+  }) : assert(
+         color != null || gradient != null,
+         'Either color or gradient must be provided.',
+       ),
+       color = color ?? Color(gradient!.colors.first),
+       gradient = gradient ?? DeckGradient.fromSingleColor(color!);
 
   Deck copyWith({
     String? id,
     String? name,
     String? description,
     String? icon,
+    Color? color,
     DeckGradient? gradient,
     bool? isAvailable,
     bool? isTrending,
@@ -149,12 +174,16 @@ class Deck {
     DateTime? updatedAt,
     DateTime? lastSyncedAt,
   }) {
+    final resolvedColor = color ?? (gradient != null ? Color(gradient.colors.first) : this.color);
+    final resolvedGradient =
+        gradient ?? (color != null ? DeckGradient.fromSingleColor(color) : this.gradient);
     return Deck(
       id: id ?? this.id,
       name: name ?? this.name,
       description: description ?? this.description,
       icon: icon ?? this.icon,
-      gradient: gradient ?? this.gradient,
+      color: resolvedColor,
+      gradient: resolvedGradient,
       isAvailable: isAvailable ?? this.isAvailable,
       isTrending: isTrending ?? this.isTrending,
       sortOrder: sortOrder ?? this.sortOrder,

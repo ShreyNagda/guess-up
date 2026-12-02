@@ -29,19 +29,18 @@ class _CreateCustomDeckScreenState extends State<CreateCustomDeckScreen> {
 
   String _selectedIcon = '✏️';
   late String _startColorHex;
-  late String _endColorHex;
   List<String> _words = [];
   bool _isModified = false;
 
   final List<Map<String, String>> _gradientPresets = [
-    {'name': 'Gold Arcade', 'start': '#FFEA00', 'end': '#FF9100'},
-    {'name': 'Emerald Neon', 'start': '#00E676', 'end': '#00897B'},
-    {'name': 'Cyber Cyan', 'start': '#00E5FF', 'end': '#00838F'},
-    {'name': 'Cosmic Violet', 'start': '#E040FB', 'end': '#4A148C'},
-    {'name': 'Crimson Blaze', 'start': '#FF1744', 'end': '#880E4F'},
-    {'name': 'Sunset Orange', 'start': '#FF6D00', 'end': '#DD2C00'},
-    {'name': 'Electric Indigo', 'start': '#536DFE', 'end': '#1A237E'},
-    {'name': 'Midnight Dark', 'start': '#3F51B5', 'end': '#121212'},
+    {'name': 'Warm Amber', 'start': '#D97706', 'end': '#D97706'},
+    {'name': 'Emerald', 'start': '#00897B', 'end': '#00897B'},
+    {'name': 'Ocean Blue', 'start': '#0277BD', 'end': '#0277BD'},
+    {'name': 'Cosmic Violet', 'start': '#7B1FA2', 'end': '#7B1FA2'},
+    {'name': 'Crimson Blaze', 'start': '#C62828', 'end': '#C62828'},
+    {'name': 'Sunset Orange', 'start': '#D84315', 'end': '#D84315'},
+    {'name': 'Electric Indigo', 'start': '#3949AB', 'end': '#3949AB'},
+    {'name': 'Midnight', 'start': '#283593', 'end': '#283593'},
   ];
 
   @override
@@ -52,14 +51,13 @@ class _CreateCustomDeckScreenState extends State<CreateCustomDeckScreen> {
       _titleController.text = widget.existingDeck!.name;
       _selectedIcon = widget.existingDeck!.icon;
       _startColorHex = widget.existingDeck!.mainColorHex;
-      _endColorHex = widget.existingDeck!.gradientEndColorHex;
+
       _words = List.from(widget.existingDeck!.words);
       _wordsInputController.text = _words.join('\n');
     } else {
       final presets = List<Map<String, String>>.from(_gradientPresets)
         ..shuffle();
       _startColorHex = presets.first['start']!;
-      _endColorHex = presets.first['end']!;
     }
     _customEmojiController.text = _selectedIcon;
     _markInitialState();
@@ -140,20 +138,13 @@ class _CreateCustomDeckScreenState extends State<CreateCustomDeckScreen> {
             ? rawId
             : 'custom-${DateTime.now().millisecondsSinceEpoch}';
 
+    final baseColor = _parseColor(_startColorHex, const Color(0xFFD97706));
     final deck = Deck(
       id: deckId,
       name: title,
       description: "",
       icon: _selectedIcon.trim().isNotEmpty ? _selectedIcon.trim() : "🎴",
-      gradient: DeckGradient(
-        type: GradientType.linear,
-        begin: 'topLeft',
-        end: 'bottomRight',
-        colors: [
-          DeckMapper.hexToArgb(_startColorHex),
-          DeckMapper.hexToArgb(_endColorHex),
-        ],
-      ),
+      color: baseColor,
       isAvailable: true,
       isTrending: false,
       sortOrder: 0,
@@ -323,7 +314,6 @@ class _CreateCustomDeckScreenState extends State<CreateCustomDeckScreen> {
     final isDark = theme.brightness == Brightness.dark;
 
     final startColor = _parseColor(_startColorHex, const Color(0xFFFFC107));
-    final endColor = _parseColor(_endColorHex, const Color(0xFFFF8F00));
     final textColor =
         isDark ? AppTheme.darkTextColor : AppTheme.lightAccentColor;
 
@@ -414,16 +404,18 @@ class _CreateCustomDeckScreenState extends State<CreateCustomDeckScreen> {
                           width: 170,
                           height: 190,
                           decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(24),
+                            borderRadius: BorderRadius.circular(
+                              AppTheme.deckCardBorderRadius,
+                            ),
                             gradient: LinearGradient(
-                              colors: [startColor, endColor],
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [
+                                startColor,
+                                Deck.toneDownColor(startColor),
+                              ],
                             ),
-                            border: Border.all(
-                              color: AppTheme.goldAccentColor,
-                              width: 3,
-                            ),
+                            border: AppTheme.deckCardBorder(context: context),
                             boxShadow: [
                               BoxShadow(
                                 color:
@@ -439,24 +431,15 @@ class _CreateCustomDeckScreenState extends State<CreateCustomDeckScreen> {
                             ],
                           ),
                           child: ClipRRect(
-                            borderRadius: BorderRadius.circular(21),
+                            borderRadius: BorderRadius.circular(
+                              AppTheme.deckCardBorderRadius - 1,
+                            ),
                             child: Stack(
                               children: [
-                                Positioned(
-                                  top: 0,
-                                  left: 0,
-                                  right: 0,
-                                  height: 36,
-                                  child: Container(
+                                Positioned.fill(
+                                  child: DecoratedBox(
                                     decoration: BoxDecoration(
-                                      gradient: LinearGradient(
-                                        colors: [
-                                          Colors.white.withAlpha(50),
-                                          Colors.white.withAlpha(0),
-                                        ],
-                                        begin: Alignment.topCenter,
-                                        end: Alignment.bottomCenter,
-                                      ),
+                                      gradient: AppTheme.deckOverlayGradient,
                                     ),
                                   ),
                                 ),
@@ -483,12 +466,7 @@ class _CreateCustomDeckScreenState extends State<CreateCustomDeckScreen> {
                                             fontSize: 13,
                                             fontWeight: FontWeight.w900,
                                             color: Colors.white,
-                                            shadows: [
-                                              Shadow(
-                                                color: Colors.black45,
-                                                blurRadius: 4,
-                                              ),
-                                            ],
+                                            shadows: AppTheme.deckTextShadows,
                                           ),
                                           maxLines: 2,
                                           overflow: TextOverflow.ellipsis,

@@ -4,37 +4,16 @@ import React, { useState, useEffect } from "react";
 import { Plus, RefreshCw, X, Search, Flame, Palette, Lock } from "lucide-react";
 import {
   Deck,
+  DEFAULT_DECK_COLOR,
   getDecksFromFirestore,
   createDeckInFirestore,
   updateDeckInFirestore,
   deleteDeckFromFirestore,
-  getDeckGradientColors,
+  getDeckColor,
+  getDeckCommonGradient,
   generateSlug,
   SLUG_REGEX,
 } from "../../lib/firestore";
-
-const EMOJI_OPTIONS = [
-  "🎬",
-  "🏏",
-  "🍔",
-  "😎",
-  "🎵",
-  "🏆",
-  "📺",
-  "💃",
-  "⚡",
-  "🚀",
-  "🎉",
-  "🔥",
-  "🧠",
-  "🎯",
-  "👑",
-  "🎲",
-  "🌍",
-  "🍕",
-];
-
-export type GradientStyleType = "diagonal" | "radial";
 
 export interface DecksManagerProps {
   onDecksChange?: (decks: Deck[]) => void;
@@ -57,10 +36,7 @@ export function DecksManager({ onDecksChange }: DecksManagerProps = {}) {
   const [isTrending, setIsTrending] = useState(false);
   const [sortOrder, setSortOrder] = useState(0);
   const [wordsInput, setWordsInput] = useState("");
-  const [startColor, setStartColor] = useState("#FFEA00");
-  const [endColor, setEndColor] = useState("#FF9100");
-  const [gradientStyle, setGradientStyle] =
-    useState<GradientStyleType>("diagonal");
+  const [deckColor, setDeckColor] = useState(DEFAULT_DECK_COLOR);
   const [saving, setSaving] = useState(false);
 
   const fetchDecks = async () => {
@@ -99,9 +75,7 @@ export function DecksManager({ onDecksChange }: DecksManagerProps = {}) {
     setIsTrending(false);
     setSortOrder(decks.length);
     setWordsInput("");
-    setStartColor("#FFEA00");
-    setEndColor("#FF9100");
-    setGradientStyle("diagonal");
+    setDeckColor(DEFAULT_DECK_COLOR);
     setIsModalOpen(true);
   };
 
@@ -119,21 +93,7 @@ export function DecksManager({ onDecksChange }: DecksManagerProps = {}) {
     setIsTrending(Boolean(deck.isTrending));
     setSortOrder(Number(deck.sortOrder || 0));
     setWordsInput(deckWords.join(", "));
-
-    const [initStart, initEnd] = getDeckGradientColors(deck.gradient);
-    setStartColor(initStart);
-    setEndColor(initEnd);
-
-    const grad = deck.gradient;
-    if (grad && typeof grad === "object" && !Array.isArray(grad)) {
-      if (grad.type === "radial") {
-        setGradientStyle("radial");
-      } else {
-        setGradientStyle("diagonal");
-      }
-    } else {
-      setGradientStyle("diagonal");
-    }
+    setDeckColor(getDeckColor(deck));
 
     setIsModalOpen(true);
   };
@@ -164,34 +124,18 @@ export function DecksManager({ onDecksChange }: DecksManagerProps = {}) {
       .map((c) => c.replace(/"/g, "").trim())
       .filter((c) => c.length > 0);
 
-    const cleanStart = startColor.trim() || "#FFEA00";
-    const cleanEnd = endColor.trim() || cleanStart;
-
-    let type = "linear";
-    let begin = "topLeft";
-    let end = "bottomRight";
-
-    if (gradientStyle === "radial") {
-      type = "radial";
-      begin = "center";
-      end = "center";
-    }
+    const cleanColor = deckColor.trim() || DEFAULT_DECK_COLOR;
 
     const deckData: any = {
       name: name.trim(),
       description: description.trim(),
       icon: icon.trim() || "🎬",
+      color: cleanColor,
       isAvailable,
       isTrending,
       sortOrder: Number(sortOrder) || 0,
       words: wordsArray,
       wordsCount: wordsArray.length,
-      gradient: {
-        type,
-        begin,
-        end,
-        colors: [cleanStart, cleanEnd],
-      },
     };
 
     try {
@@ -254,7 +198,7 @@ export function DecksManager({ onDecksChange }: DecksManagerProps = {}) {
           </h1>
           <p className="text-xs text-zinc-500 mt-0.5">
             Configure Flutter game decks, vocabulary pools, cards, order, and
-            gradient styling in real time.
+            deck color in real time.
           </p>
         </div>
 
@@ -309,7 +253,7 @@ export function DecksManager({ onDecksChange }: DecksManagerProps = {}) {
             const wordsCount =
               deck.wordsCount ?? (deck.words || deck.cards || []).length;
             const isActive = deck.isAvailable !== false;
-            const [gradStart, gradEnd] = getDeckGradientColors(deck.gradient);
+            const cardColor = getDeckColor(deck);
 
             return (
               <div
@@ -319,9 +263,9 @@ export function DecksManager({ onDecksChange }: DecksManagerProps = {}) {
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <div
-                    className="w-10 h-10 rounded-lg flex items-center justify-center text-xl shrink-0 shadow-2xs text-white"
+                    className="w-10 h-10 rounded-lg flex items-center justify-center text-xl shrink-0 shadow-2xs text-white border border-white/20"
                     style={{
-                      background: `linear-gradient(135deg, ${gradStart}, ${gradEnd})`,
+                      background: getDeckCommonGradient(cardColor),
                     }}
                   >
                     <span>{deck.icon || "🎬"}</span>
@@ -371,7 +315,7 @@ export function DecksManager({ onDecksChange }: DecksManagerProps = {}) {
           <thead>
             <tr className="text-left border-b border-zinc-200 text-xs font-medium text-zinc-500 bg-zinc-50/70">
               <th className="px-4 py-2.5">Deck</th>
-              <th className="px-4 py-2.5">Theme Gradient</th>
+              <th className="px-4 py-2.5">Deck Color</th>
               <th className="px-4 py-2.5">Words</th>
               <th className="px-4 py-2.5">Sort Order</th>
               <th className="px-4 py-2.5">Status</th>
@@ -402,9 +346,7 @@ export function DecksManager({ onDecksChange }: DecksManagerProps = {}) {
                 const wordsCount =
                   deck.wordsCount ?? (deck.words || deck.cards || []).length;
                 const isActive = deck.isAvailable !== false;
-                const [gradStart, gradEnd] = getDeckGradientColors(
-                  deck.gradient,
-                );
+                const cardColor = getDeckColor(deck);
 
                 return (
                   <tr
@@ -436,17 +378,17 @@ export function DecksManager({ onDecksChange }: DecksManagerProps = {}) {
                       </div>
                     </td>
 
-                    {/* Gradient Swatch Column */}
+                    {/* Color Swatch Column */}
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2">
                         <div
-                          className="w-12 h-6 rounded-md shadow-2xs border border-black/10 shrink-0"
+                          className="w-8 h-6 rounded-md shadow-2xs border border-black/10 shrink-0"
                           style={{
-                            background: `linear-gradient(135deg, ${gradStart}, ${gradEnd})`,
+                            background: getDeckCommonGradient(cardColor),
                           }}
                         />
                         <span className="font-mono text-[11px] text-zinc-500">
-                          {gradStart} → {gradEnd}
+                          {cardColor}
                         </span>
                       </div>
                     </td>
@@ -512,7 +454,7 @@ export function DecksManager({ onDecksChange }: DecksManagerProps = {}) {
 
       {/* Edit / Create Deck Modal Form */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 md:p-4 bg-black/40 backdrop-blur-xs">
           <div className="w-full max-w-lg bg-white border border-zinc-200 rounded-xl shadow-xl flex flex-col max-h-[92vh]">
             {/* Modal Header */}
             <div className="flex items-center justify-between px-5 py-3.5 border-b border-zinc-200">
@@ -533,41 +475,6 @@ export function DecksManager({ onDecksChange }: DecksManagerProps = {}) {
               onSubmit={handleSave}
               className="p-5 space-y-4 overflow-y-auto flex-1 text-xs"
             >
-              {/* Live Preview Card */}
-              <div
-                className="p-4 rounded-xl text-white shadow-md transition-all duration-300 relative overflow-hidden"
-                style={{
-                  background: `linear-gradient(135deg, ${startColor}, ${endColor})`,
-                }}
-              >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <span className="text-3xl drop-shadow-sm">
-                      {icon || "🎬"}
-                    </span>
-                    <div>
-                      <div className="font-extrabold text-base drop-shadow-xs">
-                        {name || "Untitled Deck"}
-                      </div>
-                      <div className="text-[11px] opacity-90 font-medium">
-                        {parsedWordsCount} words · Order #{sortOrder}
-                      </div>
-                    </div>
-                  </div>
-                  {isTrending && (
-                    <span className="bg-white/20 backdrop-blur-xs px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider flex items-center gap-1 border border-white/30">
-                      <Flame className="w-3 h-3 fill-white" />
-                      Trending
-                    </span>
-                  )}
-                </div>
-                {description && (
-                  <p className="mt-2 text-[11px] opacity-85 line-clamp-2 leading-relaxed">
-                    {description}
-                  </p>
-                )}
-              </div>
-
               {/* Deck Name */}
               <div>
                 <label className="block font-semibold text-zinc-700 mb-1">
@@ -656,143 +563,47 @@ export function DecksManager({ onDecksChange }: DecksManagerProps = {}) {
               )}
 
               {/* Icon Emoji Selection */}
-              <div>
-                <label className="block font-semibold text-zinc-700 mb-1">
-                  Icon (Emoji)
-                </label>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    value={icon}
-                    onChange={(e) => setIcon(e.target.value)}
-                    className="w-14 h-9 px-1 text-center text-lg rounded-md bg-white border border-zinc-200 text-zinc-900 focus:outline-hidden focus:border-party-orange focus:ring-1 focus:ring-party-orange"
-                  />
-                  <div className="flex flex-wrap gap-1 flex-1">
-                    {EMOJI_OPTIONS.map((e) => (
-                      <button
-                        key={e}
-                        type="button"
-                        onClick={() => setIcon(e)}
-                        className={`w-7 h-7 rounded text-sm flex items-center justify-center cursor-pointer border transition-colors ${
-                          icon === e
-                            ? "bg-orange-50 border-orange-600 text-orange-600 scale-105"
-                            : "border-zinc-200 hover:bg-zinc-100"
-                        }`}
-                      >
-                        {e}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
 
-              {/* Gradient Styling */}
+              {/* Single Base Color Styling */}
               <div className="p-3 bg-zinc-50 border border-zinc-200 rounded-lg space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold text-zinc-800 flex items-center gap-1.5 text-xs">
-                    <Palette className="w-3.5 h-3.5 text-zinc-500" />
-                    Theme Gradient
-                  </span>
-                  {/* Live Mini Preview Swatch */}
-                  <div
-                    className="w-16 h-5 rounded border border-black/10 shadow-2xs"
-                    style={{
-                      background:
-                        gradientStyle === "radial"
-                          ? `radial-gradient(circle, ${startColor}, ${endColor})`
-                          : `linear-gradient(135deg, ${startColor}, ${endColor})`,
-                    }}
-                  />
-                </div>
-
-                {/* Gradient Type Selector (Radio Chips) */}
+                {/* Custom Hex Input */}
                 <div>
-                  <label className="block text-[11px] text-zinc-500 mb-1.5 font-medium">
-                    Gradient Type / Direction
+                  <label className="font-semibold text-zinc-700 mb-1">
+                    Icon (Emoji)
                   </label>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-                    {[
-                      { id: "linear", label: "Linear" },
-                      { id: "radial", label: "Radial" },
-                    ].map((opt) => {
-                      const isSelected = gradientStyle === opt.id;
-                      return (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() =>
-                            setGradientStyle(opt.id as GradientStyleType)
-                          }
-                          className={`px-2.5 py-1.5 rounded-md text-xs font-semibold border flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
-                            isSelected
-                              ? "bg-amber-50 border-amber-500 text-amber-900 shadow-2xs"
-                              : "bg-white border-zinc-200 text-zinc-600 hover:bg-zinc-100"
-                          }`}
-                        >
-                          <input
-                            type="radio"
-                            name="gradientStyle"
-                            checked={isSelected}
-                            onChange={() =>
-                              setGradientStyle(opt.id as GradientStyleType)
-                            }
-                            className="w-3 h-3 text-amber-600 focus:ring-0 cursor-pointer"
-                          />
-                          <span>{opt.label}</span>
-                        </button>
-                      );
-                    })}
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={icon}
+                      onChange={(e) => setIcon(e.target.value)}
+                      className="w-14 h-9 px-1 text-center text-lg rounded-md bg-white border border-zinc-200 text-zinc-900 focus:outline-hidden focus:border-party-orange focus:ring-1 focus:ring-party-orange"
+                    />
                   </div>
                 </div>
-
-                {/* Custom Hex Inputs */}
-                <div className="grid grid-cols-2 gap-2 pt-1">
-                  <div>
-                    <label className="block text-[11px] text-zinc-500 mb-0.5">
-                      Start Color
-                    </label>
-                    <div className="flex items-center gap-1.5">
-                      <input
-                        type="color"
-                        value={
-                          startColor.startsWith("#") ? startColor : "#FFEA00"
-                        }
-                        onChange={(e) =>
-                          setStartColor(e.target.value.toUpperCase())
-                        }
-                        className="w-8 h-8 rounded border border-zinc-200 cursor-pointer p-0.5"
-                      />
-                      <input
-                        type="text"
-                        value={startColor}
-                        onChange={(e) => setStartColor(e.target.value)}
-                        placeholder="#FFEA00"
-                        className="w-full h-8 px-2 rounded font-mono text-xs border border-zinc-200 focus:outline-hidden focus:border-party-orange"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] text-zinc-500 mb-0.5">
-                      End Color
-                    </label>
-                    <div className="flex items-center gap-1.5">
-                      <input
-                        type="color"
-                        value={endColor.startsWith("#") ? endColor : "#FF9100"}
-                        onChange={(e) =>
-                          setEndColor(e.target.value.toUpperCase())
-                        }
-                        className="w-8 h-8 rounded border border-zinc-200 cursor-pointer p-0.5"
-                      />
-                      <input
-                        type="text"
-                        value={endColor}
-                        onChange={(e) => setEndColor(e.target.value)}
-                        placeholder="#FF9100"
-                        className="w-full h-8 px-2 rounded font-mono text-xs border border-zinc-200 focus:outline-hidden focus:border-party-orange"
-                      />
-                    </div>
+                <div>
+                  <label className="text-[11px] text-zinc-500 mb-0.5">
+                    Color (Hex)
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="color"
+                      value={
+                        deckColor.startsWith("#")
+                          ? deckColor
+                          : DEFAULT_DECK_COLOR
+                      }
+                      onChange={(e) =>
+                        setDeckColor(e.target.value.toUpperCase())
+                      }
+                      className="w-8 h-8 rounded border border-zinc-200 cursor-pointer p-0.5"
+                    />
+                    <input
+                      type="text"
+                      value={deckColor}
+                      onChange={(e) => setDeckColor(e.target.value)}
+                      placeholder={DEFAULT_DECK_COLOR}
+                      className="w-full h-8 px-2 rounded font-mono text-xs border border-zinc-200 focus:outline-hidden focus:border-party-orange"
+                    />
                   </div>
                 </div>
               </div>
@@ -839,9 +650,6 @@ export function DecksManager({ onDecksChange }: DecksManagerProps = {}) {
                   <label className="font-semibold text-zinc-700">
                     Sort Order
                   </label>
-                  <span className="text-[11px] text-zinc-500">
-                    Lower numbers display first (e.g. 0, 1, 2...)
-                  </span>
                 </div>
                 <input
                   type="number"
@@ -852,20 +660,18 @@ export function DecksManager({ onDecksChange }: DecksManagerProps = {}) {
               </div>
 
               {/* Flags (isAvailable & isTrending) */}
-              <div className="space-y-2 pt-1 border-t border-zinc-100">
-                <label className="flex items-center gap-2 text-zinc-800 cursor-pointer">
+              <div className="flex items-center justify-between pt-1 border-t border-zinc-100">
+                <label className="flex items-center gap-1 md:gap-2 text-zinc-800 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={isAvailable}
                     onChange={(e) => setIsAvailable(e.target.checked)}
                     className="w-4 h-4 rounded border-zinc-300 text-party-orange focus:ring-party-orange"
                   />
-                  <span className="font-medium">
-                    Active (Visible to Flutter mobile players)
-                  </span>
+                  <span className="font-medium">Active</span>
                 </label>
 
-                <label className="flex items-center gap-2 text-zinc-800 cursor-pointer">
+                <label className="flex items-center gap-1 md:gap-2 text-zinc-800 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={isTrending}
@@ -873,8 +679,7 @@ export function DecksManager({ onDecksChange }: DecksManagerProps = {}) {
                     className="w-4 h-4 rounded border-zinc-300 text-party-orange focus:ring-party-orange"
                   />
                   <span className="font-medium flex items-center gap-1">
-                    <Flame className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
-                    Trending (Featured at the top with 🔥 badge in app)
+                    Trending
                   </span>
                 </label>
               </div>
@@ -890,7 +695,7 @@ export function DecksManager({ onDecksChange }: DecksManagerProps = {}) {
                     }}
                     className="h-8 px-3 text-rose-500 hover:bg-rose-50 border border-rose-200 rounded-md text-xs font-medium transition-colors cursor-pointer"
                   >
-                    Delete Deck
+                    Delete
                   </button>
                 ) : (
                   <div />
@@ -912,7 +717,7 @@ export function DecksManager({ onDecksChange }: DecksManagerProps = {}) {
                     {saving
                       ? "Saving..."
                       : editingDeck
-                        ? "Save Changes"
+                        ? "Save"
                         : "Create Deck"}
                   </button>
                 </div>

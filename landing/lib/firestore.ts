@@ -25,6 +25,7 @@ export interface Deck {
   name: string;
   description: string;
   icon: string;
+  color?: string;
   isAvailable: boolean;
   isTrending: boolean;
   sortOrder: number;
@@ -52,25 +53,72 @@ export interface DeckVersionsManifest {
   schemaVersion?: number;
 }
 
+export const DEFAULT_DECK_COLOR = "#D97706";
+
+export function getDeckColor(
+  deckOrGradient?: Deck | DeckGradient | string[],
+): string {
+  if (!deckOrGradient) return DEFAULT_DECK_COLOR;
+  if (typeof deckOrGradient === "object" && !Array.isArray(deckOrGradient) && "name" in deckOrGradient) {
+    if (deckOrGradient.color && deckOrGradient.color.trim().length > 0) {
+      return deckOrGradient.color.trim();
+    }
+    return getDeckColor(deckOrGradient.gradient);
+  }
+  if (Array.isArray(deckOrGradient)) {
+    return deckOrGradient[0] || DEFAULT_DECK_COLOR;
+  }
+  if (Array.isArray(deckOrGradient.colors) && deckOrGradient.colors.length > 0) {
+    return deckOrGradient.colors[0] || DEFAULT_DECK_COLOR;
+  }
+  return DEFAULT_DECK_COLOR;
+}
+
+export function toneDownHexColor(hex: string, amount = 0.25): string {
+  const clean = hex.replace(/^#/, "").trim();
+  const full =
+    clean.length === 3
+      ? clean
+          .split("")
+          .map((c) => c + c)
+          .join("")
+      : clean.length === 8
+        ? clean.slice(2)
+        : clean;
+
+  if (!/^[0-9a-fA-F]{6}$/.test(full)) {
+    return "#A35905";
+  }
+
+  const r = Math.max(
+    0,
+    Math.min(255, Math.round(parseInt(full.slice(0, 2), 16) * (1 - amount))),
+  );
+  const g = Math.max(
+    0,
+    Math.min(255, Math.round(parseInt(full.slice(2, 4), 16) * (1 - amount))),
+  );
+  const b = Math.max(
+    0,
+    Math.min(255, Math.round(parseInt(full.slice(4, 6), 16) * (1 - amount))),
+  );
+
+  return `#${[r, g, b]
+    .map((v) => v.toString(16).padStart(2, "0"))
+    .join("")
+    .toUpperCase()}`;
+}
+
+export function getDeckCommonGradient(baseColor: string): string {
+  const toned = toneDownHexColor(baseColor, 0.25);
+  return `linear-gradient(135deg, ${baseColor} 0%, ${toned} 100%)`;
+}
+
 export function getDeckGradientColors(
   gradient?: DeckGradient | string[],
 ): [string, string] {
-  if (!gradient) return ["#FFEA00", "#FF9100"];
-  if (Array.isArray(gradient)) {
-    return [
-      gradient[0] || "#FFEA00",
-      gradient.length > 1 ? gradient[1] : gradient[0] || "#FF9100",
-    ];
-  }
-  if (Array.isArray(gradient.colors) && gradient.colors.length > 0) {
-    return [
-      gradient.colors[0] || "#FFEA00",
-      gradient.colors.length > 1
-        ? gradient.colors[1]
-        : gradient.colors[0] || "#FF9100",
-    ];
-  }
-  return ["#FFEA00", "#FF9100"];
+  const base = getDeckColor(gradient);
+  return [base, toneDownHexColor(base, 0.25)];
 }
 
 export function generateSlug(name: string): string {
@@ -145,6 +193,10 @@ export async function getDecksFromFirestore(): Promise<Deck[]> {
         cards: cleanWords,
         wordsCount: countVal,
         version: verVal,
+        color:
+          typeof data.color === "string" && data.color.trim().length > 0
+            ? data.color.trim()
+            : undefined,
         gradient: parsedGradient,
         isAvailable:
           data.isAvailable !== undefined ? Boolean(data.isAvailable) : true,
@@ -218,7 +270,9 @@ export async function createDeckInFirestore(
       updatedAt: serverTimestamp(),
     };
 
-    if (deck.gradient) {
+    if (deck.color) {
+      payload.color = deck.color;
+    } else if (deck.gradient) {
       payload.gradient = deck.gradient;
     }
 
@@ -251,6 +305,7 @@ export async function createDeckInFirestore(
       words: cleanWords,
       wordsCount: cleanWords.length,
       version: 1,
+      color: deck.color,
       gradient: deck.gradient,
     };
   });
@@ -312,8 +367,12 @@ export async function updateDeckInFirestore(
       updatedAt: serverTimestamp(),
     };
 
-    if (deck.gradient) {
+    if (deck.color) {
+      payload.color = deck.color;
+    } else if (deck.gradient) {
       payload.gradient = deck.gradient;
+    } else if (currentData.color) {
+      payload.color = currentData.color;
     } else if (currentData.gradient) {
       payload.gradient = currentData.gradient;
     }

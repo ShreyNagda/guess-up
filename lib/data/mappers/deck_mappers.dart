@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
 import 'package:guess_up/data/local/hive/deck_hive.dart';
 import 'package:guess_up/domain/models/deck.dart';
 
@@ -10,7 +11,15 @@ class DeckMapper {
   static Deck fromFirestore(String id, Map<String, dynamic> data) {
     Deck.validateDeckId(id);
 
-    final gradient = _parseGradientFromFirestore(data['gradient']);
+    final rawColor = data['color']?.toString().trim();
+    final Color? singleColor =
+        rawColor != null && rawColor.isNotEmpty
+            ? Color(hexToArgb(rawColor))
+            : null;
+    final DeckGradient? gradient =
+        singleColor == null
+            ? _parseGradientFromFirestore(data['gradient'])
+            : null;
     final words = _normalizeWordsFromAny(data['words']);
 
     return Deck(
@@ -18,6 +27,7 @@ class DeckMapper {
       name: (data['name']?.toString() ?? '').trim(),
       description: (data['description']?.toString() ?? '').trim(),
       icon: (data['icon']?.toString() ?? '🎮').trim(),
+      color: singleColor,
       gradient: gradient,
       isAvailable:
           data['isAvailable'] == null ? true : data['isAvailable'] == true,
@@ -39,13 +49,7 @@ class DeckMapper {
       'name': deck.name,
       'description': deck.description,
       'icon': deck.icon,
-      'gradient': {
-        'type': deck.gradient.type.name,
-        'begin': deck.gradient.begin,
-        'end': deck.gradient.end,
-        'colors': deck.gradient.colors.map(argbToHex).toList(),
-        'stops': deck.gradient.stops,
-      },
+      'color': deck.mainColorHex,
       'isAvailable': deck.isAvailable,
       'isTrending': deck.isTrending,
       'sortOrder': deck.sortOrder,
@@ -56,12 +60,19 @@ class DeckMapper {
   }
 
   static Deck fromHive(DeckHive hive) {
-    final gradient = _parseGradientFromMap(hive.gradient);
+    final rawColor = hive.gradient['color']?.toString().trim();
+    final Color? singleColor =
+        rawColor != null && rawColor.isNotEmpty
+            ? Color(hexToArgb(rawColor))
+            : null;
+    final DeckGradient? gradient =
+        singleColor == null ? _parseGradientFromMap(hive.gradient) : null;
     return Deck(
       id: hive.id,
       name: hive.name,
       description: hive.description,
       icon: hive.icon,
+      color: singleColor,
       gradient: gradient,
       isAvailable: hive.isAvailable,
       isTrending: hive.isTrending,
@@ -87,6 +98,7 @@ class DeckMapper {
       description: deck.description,
       icon: deck.icon,
       gradient: {
+        'color': deck.mainColorHex,
         'type': deck.gradient.type.name,
         'begin': deck.gradient.begin,
         'end': deck.gradient.end,

@@ -29,12 +29,17 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   ThemeMode _selectedThemeMode = ThemeMode.system;
+  int _gameDuration = 60;
+  int _teamRounds = 3;
   bool isMusicOn = true;
   bool isSfxOn = true;
   bool isHapticsOn = true;
   String _tiltSensitivity = 'Normal';
   String _controlMode = 'tilt';
   bool _isInvertedControls = false;
+
+  static const List<int> _durationOptions = [30, 60, 90, 120];
+  static const List<int> _teamRoundOptions = [1, 3, 5, 7];
 
   int _devTapCount = 0;
   DateTime? _lastSyncCheckTime;
@@ -290,6 +295,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (mounted) {
       setState(() {
         _selectedThemeMode = currentThemeMode;
+        _gameDuration =
+            _durationOptions.contains(storage.gameDuration)
+                ? storage.gameDuration
+                : 60;
+        _teamRounds =
+            _teamRoundOptions.contains(storage.teamRounds)
+                ? storage.teamRounds
+                : 3;
         isMusicOn = storage.isMusicEnabled;
         isSfxOn = storage.isSfxEnabled;
         isHapticsOn = storage.isHapticsEnabled;
@@ -298,6 +311,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
         _isInvertedControls = storage.isInvertedControls;
       });
     }
+  }
+
+  Future<void> _updateGameDuration(int seconds) async {
+    if (mounted) setState(() => _gameDuration = seconds);
+    await GameStorageService().setGameDuration(seconds);
+    GameAudioEngine().extraLightImpact();
+  }
+
+  Future<void> _updateTeamRounds(int rounds) async {
+    if (mounted) setState(() => _teamRounds = rounds);
+    await GameStorageService().setTeamRounds(rounds);
+    GameAudioEngine().extraLightImpact();
   }
 
   Future<void> _updateInvertedControls(bool val) async {
@@ -387,13 +412,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(CupertinoIcons.chevron_back),
-          onPressed: () {
-            GameAudioEngine().lightImpact();
-            Navigator.of(context).pop();
-          },
-        ),
+        systemOverlayStyle:
+            isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
         title: Text(
           "SETTINGS",
           style: TextStyle(
@@ -406,6 +426,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
         centerTitle: true,
         backgroundColor: Colors.transparent,
         elevation: 0,
+        leading: IconButton(
+          icon: Icon(CupertinoIcons.chevron_back, color: textColor),
+          onPressed: () {
+            GameAudioEngine().lightImpact();
+            Navigator.of(context).pop();
+          },
+        ),
       ),
       body: AmbientBackground(
         ambientColor: primaryColor,
@@ -413,7 +440,50 @@ class _SettingsScreenState extends State<SettingsScreen> {
           child: ListView(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
             children: [
-              // --- 1. Theme Section ---
+              // --- 1. Match Setup Section ---
+              _buildSectionTitle("MATCH SETUP", textColor),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: isDark ? AppTheme.darkSurfaceColor : Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: borderColor, width: 1.5),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildSegmentedSelector<int>(
+                      icon: CupertinoIcons.timer_fill,
+                      label: "Round Duration",
+                      options: _durationOptions,
+                      selectedValue: _gameDuration,
+                      labelBuilder: (sec) => "${sec}s",
+                      onSelect: _updateGameDuration,
+                      primaryColor: primaryColor,
+                      textColor: textColor,
+                      isDark: isDark,
+                    ),
+                    const SizedBox(height: 16),
+                    const Divider(height: 1),
+                    const SizedBox(height: 12),
+                    _buildSegmentedSelector<int>(
+                      icon: CupertinoIcons.flag_fill,
+                      label: "Team Rounds",
+                      options: _teamRoundOptions,
+                      selectedValue: _teamRounds,
+                      labelBuilder: (rounds) => "$rounds",
+                      onSelect: _updateTeamRounds,
+                      primaryColor: primaryColor,
+                      textColor: textColor,
+                      isDark: isDark,
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 28),
+
+              // --- 2. Theme Section ---
               _buildSectionTitle("THEME", textColor),
               Container(
                 padding: const EdgeInsets.all(6),
@@ -454,8 +524,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
               const SizedBox(height: 28),
 
-              // --- 2. Controls Section ---
-              _buildSectionTitle("CONTROLS", textColor),
+              // --- 3. Audio & Haptics Section ---
+              _buildSectionTitle("AUDIO & HAPTICS", textColor),
               Row(
                 children: [
                   Expanded(
@@ -601,75 +671,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       const SizedBox(height: 16),
                       const Divider(height: 1),
                       const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          Icon(
-                            CupertinoIcons.device_phone_landscape,
-                            color: primaryColor,
-                            size: 22,
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            "Tilt Sensitivity",
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w800,
-                              color: textColor,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        children:
-                            ['Low', 'Normal', 'High'].map((mode) {
-                              final isSelected =
-                                  _tiltSensitivity.toLowerCase() ==
-                                  mode.toLowerCase();
-                              return Expanded(
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 4.0,
-                                  ),
-                                  child: InkWell(
-                                    onTap: () => _updateTiltSensitivity(mode),
-                                    borderRadius: BorderRadius.circular(10),
-                                    child: AnimatedContainer(
-                                      duration: const Duration(
-                                        milliseconds: 150,
-                                      ),
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 8,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color:
-                                            isSelected
-                                                ? primaryColor
-                                                : (isDark
-                                                    ? Colors.white.withAlpha(15)
-                                                    : Colors.black.withAlpha(
-                                                      10,
-                                                    )),
-                                        borderRadius: BorderRadius.circular(10),
-                                      ),
-                                      child: Center(
-                                        child: Text(
-                                          mode,
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w900,
-                                            color:
-                                                isSelected
-                                                    ? Colors.black
-                                                    : textColor.withAlpha(180),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              );
-                            }).toList(),
+                      _buildSegmentedSelector<String>(
+                        icon: CupertinoIcons.device_phone_landscape,
+                        label: "Tilt Sensitivity",
+                        options: const ['Low', 'Normal', 'High'],
+                        selectedValue: _tiltSensitivity,
+                        equals: (a, b) => a.toLowerCase() == b.toLowerCase(),
+                        labelBuilder: (mode) => mode,
+                        onSelect: _updateTiltSensitivity,
+                        primaryColor: primaryColor,
+                        textColor: textColor,
+                        isDark: isDark,
                       ),
                     ],
                     const SizedBox(height: 16),
@@ -909,14 +921,33 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    Text(
-                      "Made with ❤️ for charades lovers",
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color:
-                            isDark
-                                ? Colors.white.withAlpha(220)
-                                : const Color(0xFF424242),
-                      ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          "Made with ",
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color:
+                                isDark
+                                    ? Colors.white.withAlpha(220)
+                                    : const Color(0xFF424242),
+                          ),
+                        ),
+                        const Icon(
+                          Icons.favorite_rounded,
+                          size: 13,
+                          color: Colors.redAccent,
+                        ),
+                        Text(
+                          " for charades lovers",
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color:
+                                isDark
+                                    ? Colors.white.withAlpha(220)
+                                    : const Color(0xFF424242),
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 12),
                     Container(
@@ -1094,7 +1125,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               const SizedBox(height: 28),
 
               // --- 5. Founding Testers Navigation Tile ---
-              _buildSectionTitle("FOUNDING TESTERS 👑", textColor),
+              _buildSectionTitle("FOUNDING TESTERS", textColor),
               Container(
                 decoration: BoxDecoration(
                   color: isDark ? AppTheme.darkSurfaceColor : Colors.white,
@@ -1144,9 +1175,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             ],
                           ),
                           alignment: Alignment.center,
-                          child: const Text(
-                            "👑",
-                            style: TextStyle(fontSize: 22),
+                          child: const Icon(
+                            Icons.workspace_premium_rounded,
+                            color: Colors.black,
+                            size: 24,
                           ),
                         ),
                         const SizedBox(width: 14),
@@ -1196,6 +1228,84 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildSegmentedSelector<T>({
+    required IconData icon,
+    required String label,
+    required List<T> options,
+    required T selectedValue,
+    required String Function(T) labelBuilder,
+    required ValueChanged<T> onSelect,
+    required Color primaryColor,
+    required Color textColor,
+    required bool isDark,
+    bool Function(T, T)? equals,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(icon, color: primaryColor, size: 22),
+            const SizedBox(width: 8),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w800,
+                color: textColor,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children:
+              options.map((option) {
+                final isSelected =
+                    equals != null
+                        ? equals(option, selectedValue)
+                        : option == selectedValue;
+                return Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4.0),
+                    child: InkWell(
+                      onTap: () => onSelect(option),
+                      borderRadius: BorderRadius.circular(10),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 150),
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        decoration: BoxDecoration(
+                          color:
+                              isSelected
+                                  ? primaryColor
+                                  : (isDark
+                                      ? Colors.white.withAlpha(15)
+                                      : Colors.black.withAlpha(10)),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Center(
+                          child: Text(
+                            labelBuilder(option),
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w900,
+                              color:
+                                  isSelected
+                                      ? Colors.black
+                                      : textColor.withAlpha(180),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
+        ),
+      ],
     );
   }
 
